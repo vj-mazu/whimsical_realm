@@ -1,7 +1,7 @@
 // The Badami & Pattadakal map: red cliff with the cave temples, Agastya lake and its ghats, the temple court of Pattadakal, town, trees. Measures and places: maps/badami.js. Carvings: Blender (tools/blender/heritage.py).
 import * as THREE from 'three';
 import { Builder, SQ, RATHA, kalash, amalaka, shikhara, mould, chajja, phamsana, stairs, lobes } from './builder.js';
-import { Y, COURT, T1, T3, FACE, LAKE, CAVES, CLIFF, MAP, cliffTop, hollow, cliffD, lakeD, playD, height, rng, noise, noise3, fbm, mix, smooth, clamp } from './maps/badami.js';
+import { Y, COURT, T1, T3, FACE, LAKE, CAVES, CLIFF, MAP, cliffTop, hollow, cliffD, lakeD, playD, height, rng, noise, noise3, fbm, mix, smooth, clamp } from './core/maps/badami.js';
 import { ground, slope } from './terrain.js';
 import { terrainMat, uTime, uAmb, uNight, barkMat, lite } from './materials.js';
 import { goldMat, loadModel } from './structures.js';

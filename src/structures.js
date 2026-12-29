@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Builder, SQ, RATHA, kalash, amalaka, shikhara, mould, pillar, phamsana, chajja, mandapa, chhatri, stairs } from './builder.js';
-import { cliffTop, BRIDGES, CENTER, PATHS, H_LOW, H_UP, STALLS, TENTS, cl, rng, noise3, smooth, mix, pathD } from './maps/himalaya.js';
+import { cliffTop, BRIDGES, CENTER, PATHS, H_LOW, H_UP, STALLS, TENTS, cl, rng, noise3, smooth, mix, pathD } from './core/maps/himalaya.js';
 import { ground } from './terrain.js';
 import { terrainMat } from './materials.js';
 import { buildProps } from './props.js';

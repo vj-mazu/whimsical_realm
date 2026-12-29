@@ -1,10 +1,10 @@
 // Brings the characters to life: blended poses (stand, walk, run, jump, crouch, climb, tread water, front crawl), hair and cloth that lag behind, ground shadow and element effects.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { store, idle } from './platform.js';
 import { loadHero } from './hero-model.js';
 import { uSky } from './sky.js';
 import { DROP, EMBER, LEAF, CHIP, DUST } from './fx.js';
-import { WEAPONS } from './combat.js';
-import { ANIM, GUARD, HURT, DOWN } from './anim.js';
+import { WEAPONS } from './core/combat.js';
+import { ANIM, GUARD, HURT, DOWN } from './core/anim.js';
 import { weaponParts } from './weapons.js';
 const V = THREE.Vector3, Q = THREE.Quaternion, { sin, cos, PI, abs, max, min } = Math, lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => min(b, max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, JOINTS = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'wepL', 'wepR', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR'];
 // how weapons are carried: [arm, forearm, weapon] for left and right
@@ -157,15 +157,15 @@ export function makeHero(key, fx, shader, m, scene, snd, mine = true) {
 }
 /** the player's own three characters (the chosen one is loaded first, the others quietly afterwards) and everybody else on the field */
 export function makeHeroes({ scene, renderer, camera, fx, target, snd }) {
-  const shader = makeShade(scene, renderer), H = {}, L = {}, keys = Object.keys(HEROES); let key = keys.includes(localStorage.hero) ? localStorage.hero : 'kai', want = key, on = false, seen = true, changed = null, wep = Object.hasOwn(WEAPONS, localStorage.wep ?? '') ? localStorage.wep : HEROES[key].own;
+  const shader = makeShade(scene, renderer), H = {}, L = {}, keys = Object.keys(HEROES); let key = keys.includes(store.get('hero')) ? store.get('hero') : 'kai', want = key, on = false, seen = true, changed = null, wep = Object.hasOwn(WEAPONS, store.get('wep') ?? '') ? store.get('wep') : HEROES[key].own;
   async function ready(h, sh) { // shaders and pictures go to the graphics card before the figure is first seen
     const vis = [h.group, h.trails.R.mesh, h.trails.L.mesh]; for (const o of vis) { scene.add(o); o.visible = true; } const old = renderer.getRenderTarget(); renderer.setRenderTarget(target); const p = Promise.all([renderer.compileAsync(h.group, camera, scene), renderer.compileAsync(h.trails.R.mesh, camera, scene), (renderer.setRenderTarget(sh.rt), renderer.compileAsync(h.shade, sh.cam, sh.scene))]); renderer.setRenderTarget(old); for (const o of vis) o.visible = false; h.group.traverse(o => { if (o.material?.map) for (const t of [o.material.map, o.material.normalMap]) if (t) renderer.initTexture(t); }); try { await p; } catch { } return h;
   }
   const load = k => L[k] ??= loadHero(k).then(async m => { const h = makeHero(k, fx, shader, m, scene, snd); await h.arm(wep); await ready(h, shader); H[k] = h; return h; }).catch(e => { L[k] = null; throw e; });
-  return { keys, HEROES, get key() { return want; }, get cur() { return H[key]; }, get weapon() { return wep; }, all: H, set onchange(f) { changed = f; }, first: () => load(key), async rest() { for (const k of keys) if (!H[k]) { await new Promise(r => (window.requestIdleCallback ?? setTimeout)(r)); try { await load(k); } catch (e) { console.warn('character', k, e); } } },
+  return { keys, HEROES, get key() { return want; }, get cur() { return H[key]; }, get weapon() { return wep; }, all: H, set onchange(f) { changed = f; }, first: () => load(key), async rest() { for (const k of keys) if (!H[k]) { await new Promise(r => idle(r)); try { await load(k); } catch (e) { console.warn('character', k, e); } } },
     show(b, vis = true) { on = b; seen = vis; if (!b) shader.quad.visible = false; for (const k in H) { const v = b && vis && k === key; H[k].group.visible = v; if (!b || k !== key) H[k].hide(); } },
-    pick(k) { if (!HEROES[k] || k === want) return false; want = k; const swap = h => { if (want !== k) return; const f = H[key].face; key = k; localStorage.hero = k; h.reset(f); h.revive(); this.show(on, seen); if (h.weapon !== wep) h.arm(wep); if (on) snd?.play('draw_' + k, { vol: .7 }); changed?.(k); }; if (H[k]) swap(H[k]); else load(k).then(swap).catch(() => { want = key; changed?.(key); }); return true; },
-    async arm(k) { if (!WEAPONS[k]) return; wep = k; localStorage.wep = k; changed?.(want); if (on) snd?.play('draw_' + (WEAPONS[k].swing), { vol: .6 }); const h = H[key]; if (h && h.weapon !== k) await h.arm(k); },
+    pick(k) { if (!HEROES[k] || k === want) return false; want = k; const swap = h => { if (want !== k) return; const f = H[key].face; key = k; store.set('hero', k); h.reset(f); h.revive(); this.show(on, seen); if (h.weapon !== wep) h.arm(wep); if (on) snd?.play('draw_' + k, { vol: .7 }); changed?.(k); }; if (H[k]) swap(H[k]); else load(k).then(swap).catch(() => { want = key; changed?.(key); }); return true; },
+    async arm(k) { if (!WEAPONS[k]) return; wep = k; store.set('wep', k); changed?.(want); if (on) snd?.play('draw_' + (WEAPONS[k].swing), { vol: .6 }); const h = H[key]; if (h && h.weapon !== k) await h.arm(k); },
     /** another fighter on the field, with his own shadow and trails */
     async other(k, w) { const sh = makeShade(scene, renderer), m = await loadHero(k, true), h = makeHero(k, fx, sh, m, scene, snd, false); await h.arm(w); await ready(h, sh); h.group.visible = true; h.dispose = () => { h.remove(); m.drop(); sh.rt.dispose(); }; return h; } };
 }

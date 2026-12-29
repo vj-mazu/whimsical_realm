@@ -1,6 +1,6 @@
 // The game server: gives out the finished game (dist/) and runs the online matches on the same port.   node server/server.mjs [port]
-// The server decides health, blows, score and time; players only report where they are and what they try. Rules: src/match.js, src/combat.js
-import http from 'http'; import fs from 'fs'; import path from 'path'; import os from 'os'; import crypto from 'crypto'; import { fileURLToPath } from 'url'; import { WebSocketServer } from 'ws'; import { Match } from '../src/match.js'; import { ARENAS } from '../src/arenas.js';
+// The server decides health, blows, score and time; players only report where they are and what they try. Rules: src/core/match.js, src/core/combat.js
+import http from 'http'; import fs from 'fs'; import path from 'path'; import os from 'os'; import crypto from 'crypto'; import { fileURLToPath } from 'url'; import { WebSocketServer } from 'ws'; import { Match } from '../src/core/match.js'; import { ARENAS } from '../src/core/arenas.js';
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'), PORT = +(process.argv[2] ?? process.env.PORT ?? 8080), HOST = process.env.HOST ?? '0.0.0.0', MAX_ROOMS = 40, LOBBY = !process.env.NO_LIST;
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.ogg': 'audio/ogg', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
 const server = http.createServer((q, r) => {

@@ -1,0 +1,45 @@
+// The menu: character, weapon, map, rooms, and the buttons on the map view.
+import { WEAPONS } from '../core/combat.js';
+import { ARENAS } from '../core/arenas.js';
+import { option, has, store, inApp, touch, serverUrl, cleanServer, joinLink, openMap, remember, copyText } from '../platform.js';
+import { typing, unlock } from './input.js';
+import * as THREE from 'three';
+const bar = (n, l) => `<em>${l}<s style="--n:${n}"></s></em>`;
+/** picture buttons for the characters and weapons, used beside the game and in the lobby */
+function cards(heroes, who, arms, onhero, onwep, full) {
+  const K = heroes.keys, W = Object.keys(WEAPONS), mk = (html, f, root) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.onclick = () => { f(); b.blur(); }; root.append(b); return b; };
+  const hb = K.map((k, i) => { const h = heroes.HEROES[k], b = mk(`<img src="./hero-${k}.webp" alt="" width="64" height="64"><span><b>${h.name}</b>${h.line}</span><kbd>${i + 1}</kbd>`, () => onhero(k), who); b.style.setProperty('--c', h.color); return b; });
+  const wb = W.map((k, i) => { const w = WEAPONS[k], [a, p, r] = w.stats; return mk(`<img src="./wep-${k}.webp" alt=""><span><b>${w.name}</b><i>${w.line}</i>${full ? bar(a, 'Speed') + bar(p, 'Power') + bar(r, 'Reach') : ''}</span><kbd>${(i + 4) % 10}</kbd>`, () => onwep(k), arms); });
+  return () => { hb.forEach((b, i) => b.setAttribute('aria-pressed', K[i] === heroes.key)); wb.forEach((b, i) => b.setAttribute('aria-pressed', W[i] === heroes.weapon)); };
+}
+export function setupUI({ input, heroes, day, setView, camera, walk, snd, fight, map, LABELS }) {
+  const $ = id => document.getElementById(id), K = heroes.keys, W = Object.keys(WEAPONS);
+  const hero = k => { if (fight.on) { fight.gear(k, heroes.weapon); return; } heroes.pick(k); }, wep = k => { if (fight.on) { fight.gear(heroes.key, k); return; } heroes.arm(k); };
+  const m1 = cards(heroes, $('pick'), $('arms'), hero, wep), m2 = cards(heroes, $('lhero'), $('lwep'), hero, wep, true), mark = () => { m1(); m2(); }; heroes.onchange = mark; mark();
+  addEventListener('keydown', e => { if (!walk.on || e.repeat || !/^Digit/.test(e.code) || typing(e)) return; const n = +e.code.slice(5); if (n >= 1 && n <= 3) hero(K[n - 1]); else if (W[(n + 6) % 10]) wep(W[(n + 6) % 10]); });
+  // ---- lobby
+  const lob = $('lobby'), name = $('lname'), err = $('lerr'), code = $('lcode'), WHY = { server: 'The online server is not running. Close this window and start the game with start-map.bat, or play against bots.', lost: 'The connection to the server was lost.', room: 'No room has that code. Check it with your friend.', full: 'That room is full (8 players).', busy: 'The server has too many rooms right now.' };
+  name.value = store.get('name') ?? ''; name.oninput = () => store.set('name', name.value); const me = () => (name.value.trim() || 'Player').slice(0, 16), busy = b => lob.classList.toggle('busy', b);
+  const addr = $('lserver'); $('lsrow').hidden = !inApp; addr.value = store.get('server') ?? ''; addr.onchange = () => { const s = cleanServer(addr.value); store.set('server', s ?? ''); if (s) addr.value = s; };
+  const maps = Object.keys(ARENAS).map(k => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<img src="./map-${k}.webp" alt=""><span><b>${ARENAS[k].name}</b><i>${ARENAS[k].line}</i></span>`; b.setAttribute('aria-pressed', k === map); b.onclick = () => { if (k !== map) openMap(k, null, 'lobby'); }; $('lmap').append(b); return b; });
+  const open = b => { lob.hidden = !b; if (b) { err.textContent = ''; busy(false); unlock(); mark(); } }, go = o => { snd.start(); err.textContent = ''; const url = serverUrl(); if (o.mode === 'online' && !url) { err.textContent = 'Type the address that the game server window shows, for example 192.168.1.8:8080.'; addr.focus(); return; } busy(true); fight.begin({ name: me(), url, ...o }); const t0 = performance.now(), w = setInterval(() => { if (fight.on) { clearInterval(w); open(false); input.lock(); if (o.mode === 'online' ) remember(map, fight.code); } else if (performance.now() - t0 > 9000 || !lob.classList.contains('busy')) clearInterval(w); }, 60); };
+  const seg = (id, key, def) => { const L = [...$(id).children], set = v => { store.set(key, v); L.forEach(b => b.setAttribute('aria-pressed', b.value === v)); }; L.forEach(b => b.onclick = () => set(b.value)); set(L.some(b => b.value === store.get(key)) ? store.get(key) : def); return () => store.get(key); }, bots = seg('lbots', 'bots', '3'), level = seg('llevel', 'level', 'normal');
+  $('lpractice').onclick = () => go({ mode: 'practice', bots: +bots(), level: level() }); $('lcreate').onclick = () => go({ mode: 'online', room: 'NEW' }); const join = () => { const c = code.value.trim().toUpperCase(); if (c.length < 4) { err.textContent = 'Type the room code your friend gave you.'; code.focus(); return; } go({ mode: 'online', room: c }); }; $('ljoin').onsubmit = e => { e.preventDefault(); join(); };
+  const free = () => { open(false); snd.start(); walk.start(); input.lock(); }; $('lfree').onclick = free; $('lclose').onclick = () => open(false);
+  fight.ended = why => { if (why?.startsWith('map:')) return openMap(why.slice(4), code.value.trim().toUpperCase() || option('room'), 'join'); walk.leave(); open(true); err.textContent = WHY[why] ?? 'The game ended.'; };
+  if (option('room')) { code.value = option('room').toUpperCase(); open(true); if (option('go') === 'join') err.textContent = 'Right map loaded. Press Join to enter the room.'; } else if (option('go') === 'lobby') open(true);
+  // ---- during a game: code, bots, team
+  $('codecopy').onclick = async e => { const ok = await copyText(joinLink(map, fight.code, fight.lan)); e.target.textContent = ok ? 'Link copied' : fight.code; setTimeout(() => e.target.textContent = 'Copy link', 1800); e.target.blur(); };
+  const flip = () => { if (walk.on) { const f = fight.on; walk.leave(); if (f) { remember(map); open(true); } } else open(lob.hidden); };
+  addEventListener('keydown', e => { if (typing(e) || e.repeat) return; if (e.code === 'KeyF') flip(); if (e.code === 'Escape' && !lob.hidden) open(false); if (fight.on && e.code === 'KeyG') fight.team(); if (fight.on && fight.host && e.code === 'Equal') fight.bots(1, level()); if (fight.on && fight.host && e.code === 'Minus') fight.unbot(); });
+  $('tleave').onclick = flip; $('tteam').onclick = () => fight.team(); $('tmore').onclick = () => fight.bots(1, level()); $('tless').onclick = () => fight.unbot();
+  const root = document.getElementById('labels'), nav = document.getElementById('nav'), v = new THREE.Vector3(); let on = !has('nolabels');
+  const els = LABELS.filter(l => l[1]).map(([a, b, x, y, z, view]) => { const e = document.createElement('button'); e.innerHTML = `<b>${a}</b><span>${b}</span>`; e.onclick = () => setView(view); root.append(e); return { e, p: new THREE.Vector3(x, y, z) }; });
+  const pb = document.createElement('button'); pb.textContent = touch ? 'Play' : 'Play (F)'; pb.className = 'go'; pb.onclick = () => { pb.blur(); open(true); }; nav.append(pb); const place = document.getElementById('place'); let lastPlace = '';
+  for (const [t, n] of [['Full map', 'overview'], ['Top view', 'top']]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => setView(n); nav.append(b); }
+  const tb = document.createElement('button'), tn = () => { tb.textContent = 'Time: ' + day.name; }; tb.onclick = () => { day.next(); tn(); }; tn(); nav.append(tb); addEventListener('keydown', e => { if (!typing(e) && e.code === 'KeyN') tb.click(); });
+  const sb = document.createElement('button'), sn = () => { sb.textContent = 'Sound: ' + (snd.muted ? 'off' : 'on'); }; sb.onclick = () => { snd.start(); snd.mute(); sn(); sb.blur(); }; sn(); nav.append(sb); addEventListener('keydown', e => { if (walk.on && e.code === 'KeyM' && !e.repeat) { snd.mute(); sn(); } });
+  const lb = document.createElement('button'); lb.textContent = 'Labels'; const tog = () => { on = !on; show(); }, show = () => { root.hidden = !on; lb.setAttribute('aria-pressed', on); }; lb.onclick = tog; nav.append(lb); show();
+  addEventListener('keydown', e => { if (walk.on || !lob.hidden) return; if (e.key === 'l' || e.key === 'L') tog(); if (e.key === 't' || e.key === 'T') setView('top'); if (e.key === 'm' || e.key === 'M') setView('overview'); });
+  return { open, update() { if (walk.on) { if (touch) $('tmore').hidden = $('tless').hidden = !fight.host; let b = 1e9, n = ''; for (const l of LABELS) { const d = Math.hypot(l[2] - walk.pos.x, l[4] - walk.pos.z); if (d < b) { b = d; n = l[0]; } } if (n !== lastPlace) place.textContent = lastPlace = n; return; } if (!on) return; for (const { e, p } of els) { v.copy(p).project(camera); const ok = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; e.style.display = ok ? '' : 'none'; if (ok) e.style.transform = `translate(-50%,-100%) translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px)`; } } };
+}

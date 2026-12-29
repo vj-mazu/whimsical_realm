@@ -1,7 +1,7 @@
 // Broken, angular rock that dresses every river bank, cliff face and crag. Convex plane-cut boulders share the terrain textures.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MAP, BRIDGES, H_LOW, rng, noise, noise3, mix, smooth, clamp, pathD, floorD, isleD, redD, riverD } from './maps/himalaya.js';
+import { MAP, BRIDGES, H_LOW, rng, noise, noise3, mix, smooth, clamp, pathD, floorD, isleD, redD, riverD } from './core/maps/himalaya.js';
 import { ground, slope } from './terrain.js';
 import { rockMat } from './materials.js'; import { lighter, farther, cells } from './lod.js';
 const V = THREE.Vector3;

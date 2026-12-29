@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Builder, SQ, kalash } from './builder.js';
 import { goldMat } from './structures.js';
-import { cl, H_LOW, H_UP, CENTER, STALLS, TENTS, rng, mix, pathD, riverD } from './maps/himalaya.js';
+import { cl, H_LOW, H_UP, CENTER, STALLS, TENTS, rng, mix, pathD, riverD } from './core/maps/himalaya.js';
 import { flameGeo, lampMat } from './scenery.js';
 import { ground } from './terrain.js';
 import { uTime, uAmb, uNight } from './materials.js';

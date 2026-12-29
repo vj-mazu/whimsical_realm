@@ -1,0 +1,29 @@
+# Rules for Claude in this project
+
+## Keep modules portable (an Android version is planned)
+
+Write every module so it can be reused in an Android build. The route to Android is not chosen yet (web view wrapper or native), so do not assume one.
+
+| Layer | Where | May use |
+|---|---|---|
+| Rules and data | `src/core/` | Only other files in `src/core/`. No three.js, no page |
+| 3D game | the other files in `src/` | `src/core/`, `src/platform.js`, three.js. No page code |
+| Platform | `src/platform.js`, `src/web/`, `src/main.js`, `index.html` | Anything in the browser |
+
+1. New game rules, numbers, weapons, maps and bot logic go in `src/core/`.
+2. Start options, saved settings, server address, clipboard and graphics chip name come from `src/platform.js`. Never read `location` or `localStorage` elsewhere.
+3. Input is actions, not keys. Controls (`src/web/input.js`) set `walk.ctl` (`f`, `s`, `run`, `low`, `block`, `board`) and call `walk.look`, `walk.jump`, `walk.act('light' | 'heavy' | 'kick' | 'dodge')`. Every new action needs a key and a touch button.
+4. What is written on the screen goes through the functions in `src/web/hud.js`; `fight.js` and `walk.js` only call them.
+5. Phone and PC players share rooms. Messages are plain JSON; when their fields change, update the server and `tools/fight-test.mjs` too.
+6. Assets stay in open formats: `.glb`, `.webp`, `.ogg`, and plain binary for terrain.
+7. Weak graphics matter: keep the `lite` path working and use `src/lod.js` for heavy shapes.
+
+Run `node tools/portable-test.mjs` after every change (it checks rules 1, 2 and the layers) and `node tools/touch-test.mjs` after changing controls or the screen layout.
+
+## Android, not done yet
+
+- No app has been built, and nothing has been tried on a real phone.
+- In an app the lobby shows a "Server address" box (`inApp` in `src/platform.js`; try it with `?app`).
+- An app page served over https cannot connect to a plain `ws://` address on the home network. Use an http page scheme with cleartext allowed, or a server with https.
+
+How to plug in a weapon, map, character, control or screen: see `PORTABLE.md`. Keep it up to date when one of those interfaces changes.

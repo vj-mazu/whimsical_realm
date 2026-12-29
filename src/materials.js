@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { NAME } from './layout.js';
+import { option, weakGpu } from './platform.js';
 const DECCAN = NAME === 'badami';
 export const LAYERS = ['snow', 'rock', 'redrock', 'grass', 'dirt', 'redsoil', 'paving', 'blocks', 'slatewall', 'plaster', 'thatch', 'shingle', 'planks', 'darkplanks', 'bark', 'moss'];
 export const L = Object.fromEntries(LAYERS.map((n, i) => [n, i]));
-/** simpler shading for weak integrated graphics (or ?quality=low / high) */
-export const lite = (() => { const q = new URLSearchParams(location.search).get('quality'); if (q) return q === 'low'; const c = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }), e = c?.getExtension('WEBGL_debug_renderer_info'), n = e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; c?.getExtension('WEBGL_lose_context')?.loseContext(); return /Intel/i.test(n) && !/Arc/i.test(n); })();
+/** simpler shading for weak graphics (or ?quality=low / high) */
+export const lite = option('quality') ? option('quality') === 'low' : weakGpu;
 L.cloth = 16; // plain weave, no texture layer
 /** leaves between the camera and the player are thinned out: x = distance to the player (0 = off), yz = screen size */
 export const uCut = { value: new THREE.Vector3() };

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
-import { BRIDGES, cl, H_UP, H_LOW, rng, noise3, noise, fbm, mix, smooth, pathD, floorD, isleD, redD, riverD, MAP, height, POINTS } from './maps/himalaya.js';
+import { BRIDGES, cl, H_UP, H_LOW, rng, noise3, noise, fbm, mix, smooth, pathD, floorD, isleD, redD, riverD, MAP, height, POINTS } from './core/maps/himalaya.js';
 import { ground, slope } from './terrain.js';
 import { loadModel } from './structures.js';
 import { uTime, uAmb, uNight, uCut, barkMat, lite } from './materials.js'; import { lighter, farther, cells } from './lod.js';

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { cutProps } from './props.js';
 import { skin } from './hero-model.js';
-import { WEAPONS } from './combat.js';
+import { WEAPONS } from './core/combat.js';
 const FILES = { weapons: ['katana', 'axe', 'shield', 'dagger', 'cutlass'], forge: ['talwar', 'gada', 'trishul', 'katar'] }, FLIP = { katana: 1, cutlass: 1 }, P = {}, G = {};
 // drawn upright with x across the blade; in the hand the tip points along +z and the cutting edge along -y
 const turn = f => new THREE.Matrix4().makeBasis(new THREE.Vector3(0, f ? -1 : 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(f ? -1 : 1, 0, 0));

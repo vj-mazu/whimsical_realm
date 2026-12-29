@@ -1,4 +1,4 @@
 import fs from 'fs'; import { createHash } from 'crypto'; import { execFileSync } from 'child_process';
-const MAPS = ['himalaya', 'badami'], SRC = m => ['src/maps/noise.js', `src/maps/${m}.js`, 'src/terrain-data.js'];
+const MAPS = ['himalaya', 'badami'], SRC = m => ['src/core/maps/noise.js', `src/core/maps/${m}.js`, 'src/terrain-data.js'];
 const bake = () => { for (const m of MAPS) { const stamp = `node_modules/.terrain-${m}`, h = createHash('md5').update(SRC(m).map(f => fs.readFileSync(f, 'utf8')).join()).digest('hex'); if (fs.existsSync(`public/terrain-${m}.bin`) && fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === h) continue; execFileSync(process.execPath, ['tools/bake-terrain.mjs'], { stdio: 'inherit', env: { ...process.env, MAP: m } }); fs.writeFileSync(stamp, h); } };
 export default { base: './', server: { proxy: { '/ws': { target: 'ws://127.0.0.1:8080', ws: true } } }, build: { chunkSizeWarningLimit: 1500 }, plugins: [{ name: 'bake-terrain', buildStart: bake, handleHotUpdate({ file }) { if (MAPS.some(m => SRC(m).some(f => file.endsWith(f)))) bake(); } }] };
