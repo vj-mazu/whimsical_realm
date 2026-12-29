@@ -1,0 +1,12 @@
+// The fighters as plain data: health, speed, own weapon and the special power (burst). How they look is in src/hero.js and tools/blender/heroes.py.
+// burst: a move like those in combat.js. area: how it is drawn (whirl, wave, quake, rain, storm, roar). multi: moments when it can hit again. heal: health given back.
+const B = (d, a, b, dmg, reach, arc, kb, o) => ({ anim: 'burst', d, hit: [a, b], dmg, reach, arc, kb, next: d * .85, stun: .5, lunge: 0, snd: 'crush', armor: true, burst: true, breaks: true, safe: [0, a + .1], tall: 2.6, ...o });
+export const HERO = {
+  kai: { name: 'Kai', kn: 'ಕೈ', element: 'Wind', line: 'Fastest feet', color: '#7fe0b0', hp: 95, speed: 1.07, own: 'blades', power: 'Whirlwind', info: 'Spins and cuts everyone around him three times.', burst: B(1.25, .3, 1.02, 15, 3.7, 3.2, 3, { area: 'whirl', turn: 3, multi: [.54, .78], last: { down: true, kb: 8 } }) },
+  agni: { name: 'Agni', kn: 'ಅಗ್ನಿ', element: 'Fire', line: 'Balanced', color: '#ff7a3c', hp: 105, speed: 1, own: 'katana', power: 'Fire wave', info: 'A wall of fire rolls straight ahead.', burst: B(1.1, .42, .74, 42, 7, .5, 9, { area: 'wave', down: true }) },
+  vajra: { name: 'Vajra', kn: 'ವಜ್ರ', element: 'Stone', line: 'Most health', color: '#ffc14a', hp: 125, speed: .93, own: 'axe', power: 'Earthquake', info: 'Breaks the ground and throws everyone near him down.', burst: B(1.3, .55, .75, 38, 5, 3.2, 10, { area: 'quake', down: true, slam: true }) },
+  meera: { name: 'Meera', kn: 'ಮೀರಾ', element: 'Lotus', line: 'Best with the bow', color: '#ff8fb8', hp: 95, speed: 1.05, own: 'dhanush', power: 'Arrow storm', info: 'Seven arrows fly out like a fan.', burst: B(1.05, .4, .6, 0, 0, 0, 0, { area: 'rain', shot: { k: 'arrow', dmg: 15, n: 7, spread: .1, kb: 5, stun: .5 } }) },
+  rudra: { name: 'Rudra', kn: 'ರುದ್ರ', element: 'Storm', line: 'Long reach, strong stun', color: '#8fb4ff', hp: 105, speed: 1, own: 'trishul', power: 'Thunder ring', info: 'Lightning stuns everyone in a wide ring.', burst: B(1.15, .45, .66, 32, 6, 3.2, 3, { area: 'storm', stun: 1.35 }) },
+  simha: { name: 'Simha', kn: 'ಸಿಂಹ', element: 'Lion', line: 'Royal guard, heals', color: '#ffd23f', hp: 115, speed: .97, own: 'khanda', power: 'Lion roar', info: 'Pushes everyone back and gives 40 health.', burst: B(1.1, .4, .6, 24, 5, 3.2, 12, { area: 'roar', down: true, heal: 40 }) },
+};
+export const HEROES_HP = Object.fromEntries(Object.entries(HERO).map(([k, h]) => [k, h.hp])), HEROES_SPEED = Object.fromEntries(Object.entries(HERO).map(([k, h]) => [k, h.speed]));

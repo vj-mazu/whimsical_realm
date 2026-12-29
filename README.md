@@ -1,65 +1,82 @@
 # Whimsical Realm
 
-A 3D melee fighting game in the browser, made with Three.js. Three characters, seven weapons, two Indian maps, and team deathmatch with friends or against bots.
+A 3D melee fighting game in the browser, made with Three.js. Six fighters with their own powers, twelve weapons, three Indian maps, and team deathmatch with friends or against bots.
 
-    start-map.bat            double-click: builds the game, starts the server and opens it on the fast graphics card
+    start-map.bat            double-click: makes the game ready, starts the server and opens it on the fast graphics card
     play-over-internet.bat   optional: gives friends outside your home a web address (needs cloudflared)
 
-By hand: `npm install`, then `npm run play` and open http://localhost:8080. For editing use `npm run dev`; online rooms also need `npm run serve` in a second window.
+By hand: `npm install`, then `npm run play`. For editing use `npm run dev`; online rooms work there too. If an older game server still holds port 8080, the start file uses 8090.
 
 ## Playing with friends
 
-1. One person starts the game, presses **Create a room** and sends the room link or the 5-letter code.
-2. The others open the link and press **Join**, or type the code.
-3. On the same Wi-Fi, use the "Friends on your Wi-Fi" address that the server window shows. Windows may ask once to allow Node.js through the firewall.
+1. One person starts the game, opens **With friends**, presses **Create a room** and sends the room link or the 5-letter code.
+2. The others open the link, or type the code and press **Join**. Open rooms are also in the list.
+3. Everybody meets in the waiting room, picks a fighter and a team. The host can add bots and presses **Start fight**.
+4. On the same Wi-Fi, use the "Friends on your Wi-Fi" address that the server window shows. Windows may ask once to allow Node.js through the firewall.
 
-Up to 8 fighters are in a room. The host can fill empty places with bots (`=` adds, `-` removes). The first team to 20 knock-outs wins, or the team in front after 8 minutes.
+Up to 8 fighters are in a room. The first team to 20 knock-outs wins, or the team in front after 8 minutes.
 
-## Keys
+## Controls
+
+Every key can be changed on the **Controls** page. `H` shows them during a fight.
 
 | Key | Does |
 |---|---|
-| W A S D, mouse, Shift, Space | Move, look, sprint, jump |
-| Click, click, click | Three-blow combo |
+| W A S D, mouse, Shift, Space, C | Move, look, run, jump, crouch |
+| Left click, three times | Combo |
 | R | Heavy blow |
-| Q, Q again | Kick, spin kick |
-| Space + click, Space + Q | Jump attack, flying kick |
-| Right mouse or B | Block |
+| E | Throw the weapon, or shoot |
+| Q | Special power, when the ring is full (it fills while you fight) |
+| Right click | Block. Block just before the blow lands: parry |
+| F, F again | Kick through a block, spin kick |
+| Space + left click, Space + F | Jump attack, flying kick |
 | X | Dodge roll |
-| 1 2 3 / 4-9 and 0 | Character / weapon |
-| Tab, G, F | Score, change team, leave or open the menu |
-| E, V, N, M, H | Ring a bell, first person, time of day, sound, key list |
+| G, V, M, Tab, Esc | Ring a bell, change view, sound, score, menu |
 
-On a phone or tablet: left thumb moves (push to the edge to sprint), right side turns the view, buttons strike. Tap **Score** to see the table, change character, weapon or team, and add or remove bots; tap it again to close.
+On a phone or tablet: left thumb moves (push to the edge to run), right side turns the view, buttons strike.
+
+## Fighters
+
+| Fighter | Power |
+|---|---|
+| Kai, wind | Whirlwind: cuts everyone around three times |
+| Agni, fire | Fire wave that rolls ahead |
+| Vajra, stone | Earthquake that throws everyone near down |
+| Meera, lotus | Arrow storm, seven arrows |
+| Rudra, storm | Thunder ring that stuns |
+| Simha, lion | Roar that pushes back and gives health |
 
 ## Weapons
 
-Wind Blades, Fire Katana and Hammer-Axe with shield, plus the Indian Talwar, Gada, Trishul and Katar. Speed, damage, reach and block are plain numbers in `src/core/combat.js`.
+Every fighter can use every weapon: Wind Blades, Fire Katana, Hammer-Axe & Shield, Talwar, Gada, Trishul, Katar, Khanda, Parashu, Bhala, Dhanush (bow) and Chakram. Damage, reach, throws and block are plain numbers in `src/core/combat.js`. Brass pots on the maps give health back.
 
 ## Maps
 
 - **Himalaya**: snow, temples, cedars and rivers.
-- **Badami & Pattadakal**: the red cliffs, cave temples and Agastya lake of Badami, with temples after Virupaksha, Galaganatha and others at Pattadakal. The real places are about 22 km apart; here they are joined into one battle ground.
+- **Badami**: the red cliffs, cave temples and Agastya lake of Badami, with temples after Virupaksha, Galaganatha and others at Pattadakal. The real places are about 22 km apart; here they are joined into one battle ground.
+- **Hampi**: the Virupaksha temple with its great gateway and bazaar, the Vittala temple with the stone chariot, the stepped tank, Lotus Mahal, elephant stables, Mahanavami Dibba, Hemakuta hill, Ganesha, Narasimha and the Tungabhadra river among boulder hills. Real distances are much larger; the places are brought close together.
 
-Open one directly with `?map=himalaya` or `?map=badami`. `?time=Night` sets the time, `?view=overview` a view.
+Open one directly with `?map=himalaya`, `?map=badami` or `?map=hampi`. `?time=Night` sets the time, `?view=overview` a view.
 
 ## Files
 
 | File | What it holds |
 |---|---|
-| `src/core/combat.js`, `src/core/match.js` | Rules: weapons, blows, health, teams, score. Used by both the browser and the server |
-| `server/server.mjs` | Gives out `dist/` and runs the rooms. It decides every hit; players only say what they try |
+| `src/core/combat.js`, `src/core/heroes.js`, `src/core/match.js` | Rules: weapons, throws, fighters and powers, health, teams, score. Used by both the browser and the server |
+| `server/server.mjs`, `server/rooms.mjs` | Gives out `dist/`; runs the rooms. It decides every hit; players only say what they try |
 | `src/core/net.js`, `src/fight.js` | Connection, other fighters, health bars, messages |
 | `src/core/bots.js`, `src/core/arenas.js` | Computer fighters, start places and their paths |
 | `src/core/maps/*.js` | Shape of each map: heights, water, ground types |
 | `src/himalaya.js`, `src/structures.js`, `src/scenery.js`, `src/rocks.js`, `src/life.js` | What stands on the Himalaya map |
-| `src/badami.js` | What stands on the Badami map |
+| `src/badami.js`, `src/hampi.js`, `src/deccan.js` | What stands on the Badami and Hampi maps, and what both share |
 | `src/hero.js`, `src/core/anim.js`, `src/hero-model.js`, `src/weapons.js` | Characters, animation, weapons in the hand |
 | `src/body.js`, `src/walk.js` | Movement, collision, swimming, camera |
-| `src/lod.js` | Lighter shapes for far things |
+| `src/lod.js`, `src/tex.js` | Lighter shapes for far things; loading pictures without stopping the game |
 | `src/daytime.js`, `src/sky.js`, `src/materials.js`, `src/water.js`, `src/post.js` | Light and look |
-| `src/sound.js`, `src/fx.js` | Sounds, sparks and splashes |
-| `src/web/input.js`, `src/web/hud.js`, `src/web/ui.js` | Keys, mouse and touch; health bars and messages; menu |
+| `src/sound.js`, `src/fx.js`, `src/powers.js` | Sounds, sparks and splashes, special powers and health pots |
+| `src/show.js` | The fighter on the home page |
+| `src/web/keys.js`, `src/web/input.js`, `src/web/hud.js`, `src/web/ui.js` | Which key does what; mouse and touch; health bars and messages; all pages |
+| `tools/play.mjs` | What `start-map.bat` does |
 | `src/platform.js` | Everything that depends on where the game runs: options, saved settings, server address |
 
 The code is in layers so that it can be reused, for example for Android: `src/core/` is pure rules, the 3D code never touches the page, and only `src/platform.js` and `src/web/` belong to the browser. [PORTABLE.md](PORTABLE.md) says how to reuse or add parts, and [CLAUDE.md](CLAUDE.md) has the rules.
@@ -72,7 +89,7 @@ The code is in layers so that it can be reused, for example for Android: `src/co
 
 ## Blender
 
-Characters, weapons, doors, bells and the Badami carvings come from the scripts in `tools/blender/` (Blender 4.5); the finished scenes are in `blender/`. After baking a character run `node tools/lod.mjs`. `node tools/portraits.mjs` redraws the menu pictures.
+Characters, weapons, doors, bells and the Badami and Hampi carvings come from the scripts in `tools/blender/` (Blender 4.5); the finished scenes are in `blender/`. After baking a character run `node tools/lod.mjs`. `node tools/portraits.mjs` redraws the menu pictures.
 
 ## Credits (all CC0)
 

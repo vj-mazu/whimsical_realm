@@ -6,7 +6,7 @@ This guide says which parts of Whimsical Realm can be built separately, what eac
 
 | Part | Where | Works in | How easy |
 |---|---|---|---|
-| Fighting rules, weapons, match, score | `src/core/combat.js`, `match.js` | Any JavaScript project | Copy the folder |
+| Fighting rules, weapons, fighters, match, score | `src/core/combat.js`, `heroes.js`, `match.js` | Any JavaScript project | Copy the folder |
 | Bots | `src/core/bots.js`, `arenas.js` | Any JavaScript project | Needs a body that moves (section 3) |
 | Map shape and ground types | `src/core/maps/` | Any JavaScript project | Copy the folder |
 | Fighting poses | `src/core/anim.js` | Any engine with the same joint names | Data only |
@@ -56,11 +56,15 @@ for (let t = 0; t < 20000 && !m.over; t += 25) {       // 25 ms steps
 |---|---|
 | `m.add({ name, hero, wep, team, bot })` | A fighter joins |
 | `m.state(p, {...})` | A fighter moved, about 20 times a second |
-| `m.act(p, { m, y })` | A fighter tries a move: `l0 l1 l2` combo, `h` heavy, `a` jump attack, `kick`, `kick2` spin kick, `fly`, `dodge` |
+| `m.act(p, { m, y })` | A fighter tries a move: `l0 l1 l2` combo, `h` heavy, `a` jump attack, `kick`, `kick2` spin kick, `fly`, `dodge`, `skill` (throw or shoot), `burst` (special power, needs 100 energy) |
+| `m.aim(p, { y, u, far })` | At the moment a `skill`, a `burst` with a shot, or a bow lets go: `y` direction, `u` up or down in radians |
+| `m.start()` | Ends the waiting room (`wait: true`) or starts the next round at once |
 | `m.tick(now)` | Every 25 ms |
 | `m.snap()` | To get all positions and health for drawing |
 
 `Match` answers through `emit(message)`. Your screen code turns those messages into pictures and sound. `trust: true` is for playing alone; online, leave it out so that the server refuses impossible jumps.
+
+**Things that fly:** `Match` flies arrows, spears, axes and rings itself and tests what they hit. It tells you with a `shot` message; `flight(shot, seconds)` in `combat.js` gives the place to draw.
 
 **Bots:** `makeBrain(map, body, skill)` returns a function that says what the bot wants to do. It needs a moving body and a sight check: see `src/body.js` for the body and `bot()` in `src/fight.js` for the use.
 
@@ -72,9 +76,12 @@ Any program that can open a WebSocket can play. Connect to `ws://<address>:8080/
 
 | Send | Meaning |
 |---|---|
-| `{"t":"hello","name":"Asha","hero":"kai","wep":"katana","map":"badami","room":"NEW"}` | Open a room. Put a code instead of `NEW` to join one |
+| `{"t":"hello","name":"Asha","hero":"kai","wep":"katana","map":"badami","room":"NEW","wait":true,"v":2}` | Open a room. Put a code instead of `NEW` to join one. `wait`: everybody meets in the waiting room first. `v`: `VERSION` from `src/core/version.js` |
+| `{"t":"rooms"}` | Instead of `hello`: the list of open rooms |
 | `{"t":"st","e":1,"p":[x,y,z],"y":angle,"v":[vx,vz],"l":look,"m":"ground","f":0}` | My position. `e` is the newest number the server gave me. `m`: `ground air swim climb`. `f`: 1 block + 2 crouch |
 | `{"t":"act","m":"l0","y":angle}` | My move |
+| `{"t":"aim","y":angle,"u":up,"far":[...]}` | Where the throw or arrow goes, sent when it leaves the hand |
+| `{"t":"start"}` | The host starts the fight |
 | `{"t":"gear","hero":"agni","wep":"axe"}` | Change character or weapon |
 | `{"t":"team"}`, `{"t":"bot",...}`, `{"t":"unbot","id":3}` | Change team; the host adds or removes a bot |
 | `{"t":"ping","c":time,"r":delay}` | Measure the delay; the answer is `pong` |
@@ -82,26 +89,31 @@ Any program that can open a WebSocket can play. Connect to `ws://<address>:8080/
 | Receive | Meaning |
 |---|---|
 | `hi` | You are in: your id, room code, score, everybody in the room |
-| `s` | 20 times a second, for each fighter: `[id, x, y, z, angle, vx, vz, mode, block+crouch, health, look, e]` |
+| `s` | 20 times a second, for each fighter: `[id, x, y, z, angle, vx, vz, mode, block+crouch, health, look, e, energy]` |
 | `in out spawn fix team gear host` | Somebody came, left, started again, was moved back, changed; you are the host now |
-| `act hit die end begin` | A move, a blow, a knock-out, the end and the start of a round |
-| `no` | Refused. `why`: `room` (no such code), `full`, `busy`, or `map:<name>` (load that map, then join again) |
+| `act hit die end begin` | A move, a blow (`par`: it was parried), a knock-out, the end and the start of a round |
+| `shot` | Something was thrown: `id`, who `a`, kind `k`, start `p`, speed `v`, drop `g`, `back`, `life` |
+| `pot` | Somebody took health pot number `i`; it comes `back` after so many seconds |
+| `no` | Refused. `why`: `room` (no such code), `full`, `busy`, `old` (game and server are different versions), or `map:<name>` (load that map, then join again) |
+
+Raise `VERSION` in `src/core/version.js` when rules or messages change, so that an old server window is noticed.
 
 The server does not run bots. The player who added a bot moves it and sends `st` and `act` with the bot's `id`.
 
 ## 5. Add a weapon
 
 1. **Rules:** add an entry to `WEAPONS` in `src/core/combat.js`. Copy the nearest weapon and change the numbers.
-   - `hold` is one of `twin sword shield mace spear fist`.
+   - `hold` is one of `twin sword shield mace spear fist bow`.
    - The first word in each `M('...')` is a pose from `src/core/anim.js`.
    - `parts` names the model for each hand: `{ R: 'talwar' }`.
+   - `skill` is what the throw key does: `T('spear', damage, seconds to wait)`. The kinds that can fly are in `SHOTS`. `far: true` tells the bots to keep a distance.
 2. **Model:** the tip points to `+y`, the blade is wide along `x`, and the zero point is in the middle of the grip. Each part hangs on a bone with its own name. `tools/blender/weapons.py` shows how, and exports in the right form.
 3. **Files:** `public/models/<file>.glb` with `<file>_c.webp`, `_n.webp` and `_m.webp`. One file can hold many weapons.
 4. **Connect:** add the file and its part names to `FILES` in `src/weapons.js`.
 5. **Picture:** with the dev server running, `node tools/portraits.mjs weapons` makes `wep-<key>.webp`.
 6. **Test:** `npm test` plays every blow of every weapon, including the new one.
 
-The server uses the same file, so restart it after this. Keys 4 to 9 and 0 are used up by the seven weapons; an eighth can be chosen by button, but needs a new key in `src/web/ui.js`.
+The server uses the same file, so restart it after this. The new weapon appears by itself on the Fighters page.
 
 ## 6. Add a map or a character
 
@@ -115,14 +127,15 @@ One person can shape the ground while another builds the temples.
 | `src/<name>.js` (what stands on it) | `TITLE`, `LABELS`, `VIEWS` (with `overview` and `top`), `preload()`, and `build(step)` returning `{ objects, updates, bells, fires }` |
 | `ARENAS` in `src/core/arenas.js` | Name, start places of both teams (`a`, `b`), middle (`heart`), bot places (`n`) and the paths between them (`e`) |
 
-`src/core/maps/badami.js` and `src/badami.js` are the best examples to copy. Then connect it:
+`src/core/maps/hampi.js` and `src/hampi.js` are the best examples to copy. Ready-made pieces: `src/deccan.js` (palms, round boats, egrets, fires, lamps), `src/builder.js` (stone walls and steps), and `buildCarved(list, files)` in `src/props.js`, which places carvings from one or more Blender files, such as `heritage` and `hampi`. Then connect it:
 
-1. `src/layout.js`: choose the new shape file.
-2. `src/main.js`: import the new `src/<name>.js`.
+1. `src/layout.js`: add the new shape file to `ALL`.
+2. `src/main.js`: import the new `src/<name>.js`. `index.html`: add its name for the loading screen (the list `M`).
 3. `vite.config.js`: add the name to `MAPS`, so that its ground file is made.
-4. `src/fight.js`: the map name shown at the start (search for `'Badami'`).
-5. `tools/portraits.mjs`: add it to the map list, then run it with `maps` for `map-<name>.webp`.
-6. Test: `node tools/nav-test.mjs <name>` walks every bot path in both directions.
+4. With the dev server running, `node tools/portraits.mjs maps` makes `map-<name>.webp` and `load-<name>.webp`.
+5. Test: `node tools/nav-test.mjs <name>` walks every bot path in both directions.
+
+The home page reads the name, the Kannada name and the short line from `ARENAS`.
 
 ### Character
 
@@ -131,8 +144,11 @@ This is the hardest part to add.
 - **Files:** `hero_<key>.glb`, `hero_<key>_c/_n/_m.webp`, `face_<key>.webp`, and `hero_<key>_lod.bin` from `tools/lod.mjs`. Start from a character in `tools/blender/heroes.py`.
 - **Meshes:** one body and one face (with `Face` in its name) on the same skeleton.
 - **Bones:** `root hips spine chest neck head`, and `arm fore hand wep thigh shin foot`, each with `L` and `R` at the end. Loose cloth and hair bones are extra.
-- **Connect:** `HEROES` in `src/hero.js`; `HEROES_HP` and `HEROES_SPEED` in `src/core/combat.js`; the lists in `tools/lod.mjs` and `tools/portraits.mjs`; and a sound `draw_<key>`.
-- **Limit:** keys 1 to 3 are for the three characters. A fourth needs a new key in `src/web/ui.js`.
+- **Rules:** one entry in `HERO` in `src/core/heroes.js`: name, health, speed, own weapon and the special power (`burst`).
+- **Look:** one entry in `LOOK` and `AURA` in `src/hero.js`; an icon with the same key in `src/web/icons.js`; and, for a new kind of power, a picture in `SHOW` in `src/powers.js`.
+- **Tools:** the face in `tools/face-paint.mjs` and the lists in `tools/lod.mjs` and `tools/portraits.mjs`.
+
+Meera, Rudra and Simha were added this way; copy one of them.
 
 ## 7. Use the models and sounds in another engine
 
@@ -146,21 +162,23 @@ The `.glb` files for characters, weapons, doors and carvings hold only the shape
 
 - The game loads the pictures with `flipY = false`, the normal glTF way.
 - There are no animation clips. Movement comes from code and from the poses in `src/core/anim.js`.
-- `weapons`, `forge`, `props` and `heritage` hold many pieces side by side, each on a bone with its name. In three.js, `cutProps(file)` in `src/props.js` cuts them apart. In other engines, separate them in Blender first, from the scenes in `blender/`.
+- `weapons`, `forge`, `armory`, `props`, `heritage` and `hampi` hold many pieces side by side, each on a bone with its name. In three.js, `cutProps(file)` in `src/props.js` cuts them apart. In other engines, separate them in Blender first, from the scenes in `blender/`.
 - The rocks, fern, elephant and fire pit are ordinary models with their pictures inside. They need support for WebP pictures.
 - Engines that cannot read `.webp` need the pictures converted to `.png`.
 - Sounds are plain `.ogg`. `at.json` says how many seconds into each file the loudest moment comes, so that a blow is heard when it lands.
 
-Textures, rocks, sky and sounds are CC0 (see [README.md](README.md)). The three characters and the first three weapons follow pictures supplied for this project; make sure you may use those designs before publishing in a store.
+Textures, rocks, sky and sounds are CC0 (see [README.md](README.md)). Kai, Agni, Vajra and their three own weapons follow pictures supplied for this project; make sure you may use those designs before publishing in a store.
 
 ## 8. Replace the controls, the screen or the settings
 
-These three are plugs. Write a file with the same functions and change one import in `src/main.js` (for the settings, replace the file itself).
+These are plugs. Write a file with the same functions and change one import in `src/main.js` (for the settings, replace the file itself).
 
 | Plug | Today | A replacement must |
 |---|---|---|
-| Controls | `src/web/input.js` | Set `walk.ctl`: `f` and `s` from -1 to 1 (forward, right), and `run low block board` as true or false. Call `walk.look(dx, dy)`, `walk.jump()`, `walk.act('light')` (or `heavy`, `kick`, `dodge`), `walk.ring()`. Return `{ lock }` |
-| Screen text | `src/web/hud.js` | Return the same functions as `makeHud`: `enter leave aim help walk fight code tag pop note kill say hush combo hurt score bar table board` |
+| Controls | `src/web/input.js` | Set `walk.ctl`: `f` and `s` from -1 to 1 (forward, right), and `run low block board` as true or false. Call `walk.look(dx, dy)`, `walk.jump()`, `walk.act('light')` (or `heavy`, `kick`, `dodge`, `skill`, `burst`), `walk.ring()`. Return `lock`, `clear`, `sens`, `paused` and `onfree` as `input.js` does |
+| Screen text | `src/web/hud.js` | Return the same functions as `makeHud`: `gear press no enter leave aim help walk fight powers tag pop note kill say hush combo hurt score bar table tables board` |
+| Pages: home, room, pause, results | `src/web/ui.js` | Call `fight.begin()`, `fight.ready()`, `fight.quit()`, `heroes.pick()` and `heroes.arm()`, and listen with `fight.events` and `fight.ended` |
+| Which key does what | `src/web/keys.js` | One line for each action |
 | Settings and address | `src/platform.js` | Export the same names: `option has store serverUrl joinLink openMap remember copyText idle newAudio gpuName weakGpu touch inApp onServerPc cleanServer` |
 
 A game controller, for example, needs only this:
@@ -176,6 +194,7 @@ export function makeGamepad(walk) {
     walk.look(dead(lx) * 2.5 * dt, dead(ly) * 2 * dt);
     press(g, 0, () => walk.jump()); press(g, 1, () => walk.act('dodge'));
     press(g, 2, () => walk.act('light')); press(g, 3, () => walk.act('heavy'));
+    press(g, 5, () => walk.act('skill')); press(g, 7, () => walk.act('burst'));
   };
 }
 ```

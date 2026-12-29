@@ -1,4 +1,4 @@
-// node tools/check.mjs routes|perf|gpu      needs dev server on 5199
+// node tools/check.mjs routes|perf|gpu      needs the dev server
 import{chromium}from'playwright-core';const mode=process.argv[2]??'routes',args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist'];if(mode!=='gpu')args.push('--force_high_performance_gpu');
 const b=await chromium.launch({channel:'msedge',headless:true,args});const p=await b.newPage({viewport:{width:1920,height:1080}});p.on('console',m=>m.type()==='error'&&console.log('ERR',m.text().slice(0,600)));p.on('pageerror',e=>console.log('ERR',e.message));
 await p.goto('http://localhost:'+(process.env.PORT??5173)+'/?map=himalaya&view=overview&nolabels'+(mode==='perf'?'&fixed':''));await p.waitForFunction(()=>window.MAPGAME?.ready,null,{timeout:50000});await p.waitForTimeout(1500);

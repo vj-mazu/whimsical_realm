@@ -1,0 +1,29 @@
+// The online rooms: attach them to any http server with attachRooms(server). Used by server.mjs and by the dev server (vite.config.js).
+// The server decides health, blows, score and time; players only report where they are and what they try. Rules: src/core/match.js, src/core/combat.js
+import crypto from 'crypto'; import { WebSocketServer } from 'ws'; import { Match } from '../src/core/match.js'; import { ARENAS } from '../src/core/arenas.js'; import { VERSION } from '../src/core/version.js';
+/** lan: () => address other devices can use, or undefined. Answers only /ws, so other upgrades on the same server keep working. Returns { stop } */
+export function attachRooms(server, { lan = () => undefined, max: MAX_ROOMS = 40 } = {}) {
+const now = () => performance.now(), rooms = new Map(), ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', newCode = () => { let c; do c = Array.from({ length: 5 }, () => ABC[crypto.randomInt(ABC.length)]).join(''); while (rooms.has(c)); return c; };
+class Room {
+  constructor(code, map, open, wait) { this.code = code; this.open = open; this.C = new Set(); this.nid = 1; this.m = new Match({ map, wait, now: now(), emit: x => this.all(x), lag: p => { const c = p.bot ? null : p.conn; return Math.min(300, 110 + (c?.rtt ?? 40)); } }); this.last = 0; }
+  all(x, but) { const s = JSON.stringify(x); for (const c of this.C) if (c !== but) c.push(s); }
+  humans() { return this.C.size; }
+  join(c, h) { if (this.m.P.size >= this.m.R.max) { const b = [...this.m.P.values()].find(p => p.bot); if (b) this.m.remove(b.id); else return c.no('full'); } c.id = this.nid++; c.room = this; const p = this.m.add({ name: h.name, hero: h.hero, wep: h.wep, owner: c.id }); p.conn = c; c.p = p; if (!this.host) this.host = c; this.C.add(c); c.push(JSON.stringify({ t: 'hi', you: p.id, cid: c.id, host: this.host === c, code: this.code, v: VERSION, lan: lan(), ...this.m.info(), list: [...this.m.P.values()].map(q => this.m.card(q)), n: now() })); }
+  leave(c) { if (!this.C.delete(c)) return; for (const p of [...this.m.P.values()]) if (p.owner === c.id) this.m.remove(p.id); if (!this.C.size) { rooms.delete(this.code); return; } if (this.host === c) { this.host = [...this.C][0]; this.host.push('{"t":"host"}'); } }
+  tick() { const t = now(); this.m.tick(t); if (t - this.last >= 48) { this.last = t; this.all(this.m.snap()); } }
+}
+const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false, clientTracking: true }), perIp = new Map();
+const up = (q, s, h) => { let p; try { p = new URL(q.url, 'http://x').pathname; } catch { return; } if (p === '/ws') wss.handleUpgrade(q, s, h, ws => wss.emit('connection', ws, q)); }; server.on('upgrade', up);
+wss.on('connection', (ws, q) => {
+  const ip = q.socket.remoteAddress ?? '', n = (perIp.get(ip) ?? 0) + 1; perIp.set(ip, n); ws.on('close', () => { const k = perIp.get(ip) - 1; k > 0 ? perIp.set(ip, k) : perIp.delete(ip); c.room?.leave(c); });
+  const c = { ws, room: null, p: null, rtt: 40, tok: 120, tt: now(), alive: true, push: s => { if (ws.readyState === 1 && ws.bufferedAmount < 400000) ws.send(s); }, no: why => { ws.send(JSON.stringify({ t: 'no', why })); setTimeout(() => ws.close(), 200); } }; ws.c = c; ws.on('error', () => { }); ws.on('pong', () => c.alive = true); const late = setTimeout(() => { if (!c.room) ws.close(); }, 8000); if (n > 24) return ws.close();
+  ws.on('message', (d, bin) => {
+    const t = now(); c.tok = Math.min(240, c.tok + (t - c.tt) * .24); c.tt = t; if (bin || --c.tok < 0) return; let m; try { m = JSON.parse(d); } catch { return; } if (!m || typeof m !== 'object') return;
+    if (!c.room) { if (m.t === 'rooms') { c.push(JSON.stringify({ t: 'rooms', v: VERSION, list: [...rooms.values()].filter(r => r.open).slice(0, 30).map(r => ({ code: r.code, map: r.m.map, name: r.host?.p.name ?? '', n: r.humans(), max: r.m.R.max, wait: r.m.wait })) })); return; } if (m.t !== 'hello') return; clearTimeout(late); if (m.v !== undefined && m.v !== VERSION) return c.no('old'); const code = String(m.room ?? '').toUpperCase().slice(0, 8); if (code === 'NEW' || !code) { if (rooms.size >= MAX_ROOMS) return c.no('busy'); const k = newCode(), r = new Room(k, Object.hasOwn(ARENAS, m.map) ? m.map : 'himalaya', m.open !== false, !!m.wait); rooms.set(k, r); r.join(c, m); } else { const r = rooms.get(code); if (!r) return c.no('room'); if (m.map !== r.m.map) return c.no('map:' + r.m.map); r.join(c, m); } return; }
+    const M = c.room.m; M.now = Math.max(M.now, t); if (m.t === 'ping') { c.rtt = Math.min(400, Math.max(0, +m.r || c.rtt)); c.push(JSON.stringify({ t: 'pong', c: +m.c || 0 })); return; } const p = m.id === undefined ? c.p : M.P.get(m.id); if (!p || p.owner !== c.id) { if (m.t === 'bot' && c.room.host === c) M.add({ name: m.name, hero: m.hero, wep: m.wep, bot: true, owner: c.id }); return; }
+    if (m.t === 'st') { if (p.bot) p.slack = Math.max(p.slack, 5); M.state(p, m); } else if (m.t === 'act') M.act(p, m); else if (m.t === 'aim') M.aim(p, m); else if (m.t === 'start') { if (c.room.host === c) M.start(); } else if (m.t === 'gear') M.gear(p, m); else if (m.t === 'team' && !p.bot && t > (c.swapT ?? 0)) { c.swapT = t + 4000; M.swap(p); } else if (m.t === 'unbot' && p.bot) M.remove(p.id); else if (m.t === 'bot' && c.room.host === c) M.add({ name: m.name, hero: m.hero, wep: m.wep, bot: true, owner: c.id });
+  });
+});
+const T1 = setInterval(() => { for (const r of rooms.values()) try { r.tick(); } catch (e) { console.error('room', r.code, e); } }, 25), T2 = setInterval(() => { for (const ws of wss.clients) { if (!ws.c?.alive) { ws.terminate(); continue; } ws.c.alive = false; ws.ping(); } }, 15000);
+  return { stop() { clearInterval(T1); clearInterval(T2); server.off('upgrade', up); for (const ws of wss.clients) ws.terminate(); wss.close(); } };
+}

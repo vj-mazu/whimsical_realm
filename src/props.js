@@ -1,11 +1,11 @@
 // Doors, windows, the citadel gate and the temple bells, made in Blender (tools/blender/props.py). One file holds them all, each on its own bone; here they are cut apart, placed, and the bells can be rung.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder } from './builder.js'; import { lighter, farther, cells } from './lod.js';
+import { Builder } from './builder.js'; import { picture } from './tex.js'; import { lighter, lightest, farther, cells } from './lod.js';
 const V = THREE.Vector3;
 /** one Blender file with many pieces, each on its own bone: cut apart into { name: geometry } */
 export async function cutProps(file) {
-  const base = import.meta.env.BASE_URL + 'models/' + file, tl = new THREE.TextureLoader(), tex = async (k, srgb) => { const t = await tl.loadAsync(`${base}_${k}.webp`); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const base = import.meta.env.BASE_URL + 'models/' + file, tex = (k, srgb) => picture(`${base}_${k}.webp`, { srgb });
   const [g, map, normalMap, orm] = await Promise.all([new GLTFLoader().loadAsync(base + '.glb'), tex('c', true), tex('n'), tex('m')]); let sk; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isSkinnedMesh) sk = o; });
   const m = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMapIntensity: 1.1 }), G = sk.geometry, P = G.attributes.position, N = G.attributes.normal, U = G.attributes.uv, S = G.attributes.skinIndex, W = G.attributes.skinWeight, I = G.index, out = {};
   const bone = i => { let b = 0; for (let k = 1; k < 4; k++) if (W.getComponent(i, k) > W.getComponent(i, b)) b = k; return S.getComponent(i, b); };
@@ -13,16 +13,16 @@ export async function cutProps(file) {
   const geo = {}; for (const k in out) { const q = out[k], o = geo[k] = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(q.u, 2)); o.setIndex(q.ix); }
   return { geo, m };
 }
-/** Badami's carved stone (tools/blender/heritage.py), as many copies as the temples ask for. Pillars also stop the player (see body.js) */
-export async function buildCarved(list) {
-  const { geo, m } = await cutProps('heritage'), group = new THREE.Group(), by = {}; group.name = 'Carved'; m.color.setRGB(1.32, 1.24, 1.16); for (const o of list) (by[o.kind] ??= []).push(o.m);
-  for (const k in by) { if (!geo[k]) { console.warn('no carving', k); continue; } const lo = await lighter(geo[k], .16, .04); for (const c of cells(by[k], x => [x.elements[12], x.elements[14]], 32)) { const o = new THREE.InstancedMesh(geo[k], m, c.length); c.forEach((x, i) => o.setMatrixAt(i, x)); o.name = /pillar/.test(k) ? 'Carved_Pillar' : 'Carved_' + k; o.castShadow = !/jali|ganas|beasts|kudu/.test(k); o.receiveShadow = true; group.add(farther(o, lo)); } }
+/** carved stone (tools/blender/heritage.py, hampi.py), as many copies as the temples ask for; each piece is taken from the first file that has it. files: [[name, tint]]. Pillars also stop the player (see body.js) */
+export async function buildCarved(list, files = [['heritage', [1.32, 1.24, 1.16]]]) {
+  const kits = await Promise.all(files.map(async ([f, c]) => { const q = await cutProps(f); q.m.color.setRGB(...c); return q; })), geo = {}, mat = {}, group = new THREE.Group(), by = {}; group.name = 'Carved'; for (const q of kits) for (const k in q.geo) if (!geo[k]) { geo[k] = q.geo[k]; mat[k] = q.m; } for (const o of list) (by[o.kind] ??= []).push(o.m);
+  for (const k in by) { if (!geo[k]) { console.warn('no carving', k); continue; } const lo = await lightest(await lighter(geo[k], .16, .04)); for (const c of cells(by[k], x => [x.elements[12], x.elements[14]], 32)) { const o = new THREE.InstancedMesh(geo[k], mat[k], c.length); c.forEach((x, i) => o.setMatrixAt(i, x)); o.name = /pillar/.test(k) ? 'Carved_Pillar' : 'Carved_' + k; o.castShadow = !/jali|ganas|beasts|kudu|towergods/.test(k); o.receiveShadow = true; group.add(farther(o, lo)); } }
   return group;
 }
 export async function buildProps(list) {
   const { geo, m } = await cutProps('props'), group = new THREE.Group(), by = {}, bells = [], p = new V(), q = new THREE.Quaternion(), s = new V(); group.name = 'Props'; for (const o of list) (by[o.kind] ??= []).push(o.m);
   const inst = (name, g, ms, cast) => { const o = new THREE.InstancedMesh(g, m, ms.length); ms.forEach((x, i) => o.setMatrixAt(i, x)); o.name = name; o.castShadow = !!cast; o.receiveShadow = true; o.computeBoundingSphere(); group.add(o); return o; };
-  for (const k of ['temple', 'house', 'window', 'gate']) if (by[k]) { const lo = await lighter(geo[k], .2, .03); for (const c of cells(by[k], x => [x.elements[12], x.elements[14]], 32)) farther(inst('Prop_' + k, geo[k], c, k === 'gate'), lo); }
+  for (const k of ['temple', 'house', 'window', 'gate']) if (by[k]) { const lo = await lightest(await lighter(geo[k], .2, .03)); for (const c of cells(by[k], x => [x.elements[12], x.elements[14]], 32)) farther(inst('Prop_' + k, geo[k], c, k === 'gate'), lo); }
   { const L = []; for (const x of by.chain ?? []) { x.decompose(p, q, s); const n = Math.max(1, Math.ceil(s.y)), l = s.y / n; for (let i = 0; i < n; i++) L.push(new THREE.Matrix4().compose(new V(p.x, p.y - i * .25 * l, p.z), q, new V(1, l, 1))); } if (L.length) inst('Prop_chain', geo.link, L); }
   // the open gate leaves stop the player like a wall
   const w = new Builder(); for (const x of by.gate ?? []) { x.decompose(p, q, s); const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); w.at(p.x, p.y, p.z, e.y, () => w.box(2.5, 5, .36, 1.25, 0, 0, {})); } if (by.gate) { const c = w.mesh('Gate_Solid'); c.visible = c.castShadow = false; group.add(c); }

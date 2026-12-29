@@ -20,7 +20,8 @@ export const serverUrl = () => { const h = home(); return h && h.replace(/^http/
 /** link that brings a friend into the room; lan: the address the server gives for other devices */
 export const joinLink = (map, room, lan) => `${onServerPc && lan ? lan : home()}${inApp ? '/' : location.pathname}?map=${map}&room=${room}`;
 /** each map is loaded fresh */
-export const openMap = (map, room, go) => { const u = new URL(location.href); for (const k of ['map', 'room', 'go', 'view', 'time']) u.searchParams.delete(k); u.searchParams.set('map', map); if (room) u.searchParams.set('room', room); if (go) u.searchParams.set('go', go); location.href = u.href; };
+export const openMap = (map, room, go) => { const u = new URL(location.href); for (const k of ['map', 'room', 'go', 'view', 'time']) u.searchParams.delete(k); u.searchParams.set('map', map); if (room) u.searchParams.set('room', room); if (go) u.searchParams.set('go', go); store.set('map', map); location.href = u.href; };
+export const reload = () => location.reload();
 /** keeps the address in step with the room, so that a reload comes back to it */
 export const remember = (map, room) => { const u = new URL(location.href); u.searchParams.set('map', map); u.searchParams.delete('go'); if (room) u.searchParams.set('room', room); else u.searchParams.delete('room'); history.replaceState(null, '', u.search); };
 export async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok; } }

@@ -55,7 +55,7 @@ export const STALLS = [[39, 35], [40.5, 57.5], [42, 45.5], [45, 51.5]], TENTS = 
 export const POINTS = { // exported for future gameplay
   team1Spawn: [-81, 13.2, 5.5], team2Spawn: [97, 18.4, 7], objective: [...P(0, -44, H_UP)], highGround: [-52, 26, -40], eastFlank: [98, 18, -42], grove: [58, 6, 38], ford: [26, .5, 68],
 };
-export const START = [...cl(3.3, 14.6), H_LOW + .3, -.5]; // x, z, height, view direction
+export const START = [...cl(3.3, 13), H_LOW + .3, -.9]; // x, z, height, view direction
 export const riverD = (x, z) => { let best = 1e9, fx = 0, fz = 1; for (const r of RIVERS) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], d = segDist(x, z, a, b)[0] - r.w; if (d < best) { best = d; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); fx = (b[0] - a[0]) / l; fz = (b[1] - a[1]) / l; } } return [best, fx, fz]; };
 export const MAP = { x0: -150, x1: 160, z0: -125, z1: 125 };
 

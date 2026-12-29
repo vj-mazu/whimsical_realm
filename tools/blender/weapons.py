@@ -1,6 +1,7 @@
-"""The melee weapons.  blender -b --factory-startup --python-exit-code 1 -P tools/blender/weapons.py -- <signature|forge> [preview <path>]
+"""The melee weapons.  blender -b --factory-startup --python-exit-code 1 -P tools/blender/weapons.py -- <signature|forge|armory> [preview <path>]
 signature: katana, axe, shield, dagger, cutlass, made from the three drawings in ref/ (outline, bevels, engraving and paint are read from the picture).
 forge: talwar, gada, trishul, katar.
+armory: khanda, parashu, bhala, dhanush, chakram, and what flies: arrow, knife, stone.
 Every weapon hangs on a bone of its own name. It is drawn upright: +y towards the tip, x across the blade, z towards the viewer, origin in the middle of the grip."""
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 from kit import *
@@ -238,11 +239,90 @@ def katar(m, M, X):  # punch dagger: two bars across an H-shaped frame
             m.ell('jew', (X, .064, s * .0115), (.0085, .0105, .005), M['ruby'], seg=12, ring=7)
         for y in (-.012, .017): m.tube('bar', [(X + x, y, 0, r, r) for x, r in ((-.045, .006), (-.03, .0078), (0, .0098), (.03, .0078), (.045, .006))], g, seg=14, up=(0, 1, 0)); m.ell('ball', (X, y, 0), (.0085, .0118, .0118), cu, seg=12, ring=8)
 
+def khanda(m, M, X):  # straight war sword: broad, widening to a blunt tip, strengthened spine, basket hilt with a spike
+    m.bone('khanda', None, (X, 0, 0)); g, cu = M['gold'], M['cut']
+    with m.on('khanda'):
+        slab(m, 'blade', X, lambda t: 0, lambda t: lerp(.027, .041, smooth(.25, .92, t)) * (1 - smooth(.93, 1., t) ** 1.5 * .96), lambda t: lerp(.0062, .0038, t), M['steel'], 70, .075, .92, 1.6, groove=.3)
+        for q in (1, -1): m.poly('spine', [(X - .0085, .07), (X + .0085, .07), (X + .006, .56), (X, .6), (X - .006, .56)], .0165, cu, .0015)
+        lathe(m, 'grip', X, [(-.066, .0145), (-.055, .0165), (0, .0175), (.05, .0155), (.058, .0145)], M['red'], 22, .85)
+        for i in range(7): y = -.052 + i * .017; m.tube('wire', [(X + cos(a) * .0178, y, sin(a) * .0152, .0015, .0015) for a in [j / 20 * 2 * pi for j in range(21)]], g, seg=6, up=(0, 1, 0), cap=False)
+        m.poly('plate', [(X - .062, .058), (X - .05, .048), (X + .05, .048), (X + .062, .058), (X + .054, .074), (X + .022, .079), (X, .092), (X - .022, .079), (X - .054, .074)], .03, cu, .004)
+        for sg in (1, -1): petals(m, X, .066, sg * .0165, .012, g, M['ruby']); m.ell('end', (X + sg * .064, .06, 0), (.009, .011, .012), g, seg=12, ring=8)
+        P = catmull([(X - .056, .056, 0), (X - .074, .03, 0), (X - .074, -.02, 0), (X - .052, -.056, 0), (X - .02, -.074, 0)], 22); m.sheet('guard', lambda u, v: (V(P[int(round(v * 22))]) + V((0, 0, (u - .5) * lerp(.034, .014, v)))).to_tuple(), 4, 22, .004, cu)
+        lathe(m, 'disc', X, [(-.066, .012), (-.069, .032), (-.073, .038), (-.078, .034), (-.084, .014)], cu, 32); lathe(m, 'spike', X, [(-.083, .012), (-.095, .0085), (-.12, .009), (-.128, .011), (-.136, .008), (-.165, .0012)], g, 18)
+def parashu(m, M, X):  # crescent axe on a banded shaft
+    m.bone('parashu', None, (X, 0, 0)); g, cu = M['gold'], M['cut']
+    with m.on('parashu'):
+        lathe(m, 'shaft', X, [(-.3, .0165), (-.1, .0155), (.15, .0155), (.62, .0175)], M['wood'], 20); lathe(m, 'grip', X, [(-.115, .0165), (-.11, .0192), (.11, .0192), (.115, .0165)], M['red'], 20)
+        for y in (-.125, .125, .26, .36, .43): lathe(m, 'band', X, [(y - .01, .0165), (y - .007, .0225), (y, .0245), (y + .007, .0225), (y + .01, .0165)], cu, 22)
+        lathe(m, 'butt', X, [(-.352, .001), (-.345, .01), (-.33, .02), (-.312, .023), (-.298, .018)], g, 20)
+        N = 26; out = [(X - .012, .585), (X - .05, .582)]  # neck of the blade, then the long curved edge
+        E = [V((X - .055 - .15 * sin(q) ** .8 if sin(q) > 0 else X - .055, .515 + .2 * -cos(q), 0)) for q in [lerp(.12, pi - .12, i / N) for i in range(N + 1)]]
+        top = [(X - .012, .565), (X - .055, .57), (X - .085, .62), (X - .10, .70)]; bot = [(X - .10, .33), (X - .085, .41), (X - .055, .462), (X - .012, .467)]
+        edge = [(X - .10 - .115 * sin(q), .515 - .185 * cos(q)) for q in [lerp(pi, 0, i / N) for i in range(N + 1)]]
+        poly = top + edge[1:-1] + bot; n = len(poly); L = [(0, .0125), (.35, .0105), (.62, .008), (.9, .0036), (1., .0004)]; cx, cy = X - .035, .515; vs = []; fs = []
+        for sg in (1, -1):
+            for k, h in L:
+                for (x, y) in poly: f = 1 if x > X - .06 else k; vs.append((lerp(cx, x, k) if k < 1 else x, lerp(cy, y, k), sg * (h if x < X - .06 else max(h, .009))))
+        w = len(L) * n
+        for j in range(len(L) - 1):
+            for i in range(n): a, b = j * n + i, j * n + (i + 1) % n; fs += [(a, b, b + n, a + n), (w + a, w + a + n, w + b + n, w + b)]
+        fs += [((len(L) - 1) * n + i, (len(L) - 1) * n + (i + 1) % n, w + (len(L) - 1) * n + (i + 1) % n, w + (len(L) - 1) * n + i) for i in range(n)]; den_(m.add('blade', vs, fs, M['steel']), 1.5)
+        for sg in (1, -1):
+            m.tube('vine', [(*p, .0035, .0035) for p in catmull([(X - .05, .47, sg * .0125), (X - .1, .455, sg * .010), (X - .13, .5, sg * .008), (X - .1, .54, sg * .010), (X - .075, .515, sg * .0115), (X - .095, .505, sg * .0105)], 26)], g, seg=7); m.ell('sun', (X - .045, .515, sg * .0125), (.017, .017, .006), M['ruby'], seg=14, ring=8)
+        lathe(m, 'socket', X, [(.45, .0175), (.455, .026), (.47, .0285), (.56, .0285), (.575, .026), (.58, .0175)], cu, 24)
+        m.poly('back', [(X + .02, .485), (X + .062, .5), (X + .095, .515), (X + .062, .53), (X + .02, .545)], .024, g, .005); lathe(m, 'top', X, [(.61, .0175), (.618, .024), (.63, .021), (.65, .013), (.69, .0012)], g, 20)
+def bhala(m, M, X, name='bhala', half=.78, k=1.):  # war and throwing spear
+    m.bone(name, None, (X, 0, 0)); g, cu = M['gold'], M['cut']
+    with m.on(name):
+        lathe(m, 'shaft', X, [(-half, .011), (-.2, .0135), (.2, .0135), (half, .012)], M['wood'], 18); lathe(m, 'grip', X, [(-.15, .0142), (-.146, .0162), (.146, .0162), (.15, .0142)], M['red'], 20)
+        for y in (-.5, -.165, .165, .5, half - .05): lathe(m, 'band', X, [(y - .011, .0132), (y - .007, .0175), (y, .0192), (y + .007, .0175), (y + .011, .0132)], cu, 20)
+        lathe(m, 'butt', X, [(-half - .1, .0008), (-half - .05, .008), (-half - .02, .0135), (-half + .02, .0155), (-half + .03, .0125)], g, 18); lathe(m, 'seat', X, [(half - .02, .0125), (half, .02), (half + .012, .024), (half + .03, .017), (half + .06, .0125)], cu, 24)
+        slab(m, 'head', X, lambda t: 0, lambda t: lerp(.0095, .039, smooth(.05, .32, t)) * (1 - smooth(.3, 1., t) ** 1.15 * .985), lambda t: lerp(.0105, .0032, t), M['bright'], 40, half + .04, half + .34, 1.5, groove=-.25)
+        for i in range(16): a = i / 16 * 2 * pi; r = .016; m.tube('tas', [(X + cos(a) * r, half - .02, sin(a) * r, .0042, .0042), (X + cos(a) * r * 2.3, half - .06, sin(a) * r * 2.3, .0052, .0052), (X + cos(a) * r * 2.1, half - .13, sin(a) * r * 2.1, .0022, .0022)], M['red'], seg=6)
+def dhanush(m, M, X):  # recurved bow; the arrow flies towards -x. The string is drawn by the game (src/hero.js)
+    m.bone('dhanush', None, (X, 0, 0)); g, cu = M['gold'], M['cut']
+    with m.on('dhanush'):
+        C = catmull([(.012, 0, 0), (.004, .11, 0), (.014, .26, 0), (.066, .43, 0), (.128, .545, 0), (.136, .63, 0), (.098, .69, 0)], 40)
+        for sg in (1, -1):
+            P = [(X + p.x, p.y * sg, 0) for p in C]; W = lambda t: lerp(.0165, .0085, t); m.tube('limb', [(*p, W(i / 40) * .78, W(i / 40) * 1.2) for i, p in enumerate(P)], M['wood'], seg=14, up=(0, 0, 1))
+            for i in (9, 13, 19, 25, 31): p, q = P[i], P[i + 1]; m.tube('band', [(*p, W(i / 40) * .98, W(i / 40) * 1.4), (*q, W(i / 40) * .98, W(i / 40) * 1.4)], cu if i % 2 else g, seg=14, up=(0, 0, 1))
+            m.ell('tip', P[40], (.013, .017, .013), g, seg=12, ring=8); m.tube('nock', [(P[38][0], P[38][1], -.013, .0035, .0035), (P[38][0], P[38][1], .013, .0035, .0035)], M['ruby'], seg=8, up=(0, 1, 0))
+            for z in (1, -1): petals(m, X + .012, sg * .1, z * .02, .012, g, M['ruby'])
+        lathe(m, 'grip', X, [(-.062, .0165), (-.056, .0215), (0, .0195), (.056, .0215), (.062, .0165)], M['red'], 20, 1.15, x=.01)
+        for y in (-.066, .066): lathe(m, 'ringg', X, [(y - .008, .017), (y - .004, .025), (y + .004, .025), (y + .008, .017)], g, 20, x=.008)
+def chakram(m, M, X):  # steel throwing ring with a cross grip
+    m.bone('chakram', None, (X, 0, 0)); g, cu = M['gold'], M['cut']; R0, R1 = .108, .178; n = 120
+    with m.on('chakram'):
+        L = [(R0, .0035), (R0 + .006, .0075), (R0 + .03, .0072), (R1 - .024, .0046), (R1, .0003), (R1 - .024, -.0046), (R0 + .03, -.0072), (R0 + .006, -.0075), (R0, -.0035)]; K = len(L)
+        vs = [(X + cos(a) * r, sin(a) * r, z) for a in [i / n * 2 * pi for i in range(n)] for r, z in L]; den_(m.add('ring', vs, [(i * K + j, i * K + (j + 1) % K, ((i + 1) % n) * K + (j + 1) % K, ((i + 1) % n) * K + j) for i in range(n) for j in range(K)], M['steel']), 1.4)
+        for z in (1, -1):
+            m.tube('inlay', [(X + cos(a) * (R0 + .018), sin(a) * (R0 + .018), z * .0075, .0032, .0022) for a in [i / 60 * 2 * pi for i in range(61)]], g, seg=6, cap=False)
+            for i in range(8): a = i / 8 * 2 * pi + pi / 8; m.ell('dot', (X + cos(a) * (R0 + .036), sin(a) * (R0 + .036), z * .0062), (.0072, .0072, .003), M['ruby'] if i % 2 else g, seg=10, ring=6)
+        m.tube('grip', [(X + x, 0, 0, r, r) for x, r in ((-.112, .009), (-.085, .0125), (0, .0145), (.085, .0125), (.112, .009))], M['red'], seg=16, up=(0, 1, 0))
+        for x in (-.08, .08): m.tube('gb', [(X + x - .007, 0, 0, .0165, .0165), (X + x + .007, 0, 0, .0165, .0165)], cu, seg=16, up=(0, 1, 0))
+def arrow(m, M, X):
+    m.bone('arrow', None, (X, 0, 0)); g = M['gold']
+    with m.on('arrow'):
+        lathe(m, 'shaft', X, [(-.36, .0052), (.36, .0052)], M['wood'], 10); slab(m, 'head', X, lambda t: 0, lambda t: lerp(.017, .004, t) if t > .12 else lerp(.006, .017, t / .12), lambda t: lerp(.0055, .001, t), M['bright'], 12, .35, .45, 2.); lathe(m, 'b', X, [(.32, .0052), (.33, .0085), (.355, .0085), (.36, .0052)], g, 12); lathe(m, 'n', X, [(-.385, .004), (-.38, .0075), (-.36, .0075), (-.355, .0052)], g, 12)
+        for i in range(3):
+            a = i / 3 * 2 * pi; c, q = cos(a), sin(a); m.sheet('vane', lambda u, v: (X + c * (.004 + .026 * v * min(1, u * 5) * (1 - .35 * u)), -.35 + .13 * u - .02 * v, q * (.004 + .026 * v * min(1, u * 5) * (1 - .35 * u))), 6, 2, .0016, M['red'], bevel=False)
+def knife(m, M, X):  # throwing dagger
+    m.bone('knife', None, (X, 0, 0)); g = M['gold']
+    with m.on('knife'):
+        slab(m, 'blade', X, lambda t: 0, lambda t: lerp(.012, .027, smooth(0, .4, t)) * (1 - smooth(.42, 1, t) * .98), lambda t: lerp(.0055, .002, t), M['bright'], 26, .03, .24, 1.8, groove=-.2); lathe(m, 'grip', X, [(-.09, .0085), (-.03, .0105), (.02, .0085)], M['red'], 14); lathe(m, 'ring', X, [(.012, .009), (.018, .02), (.03, .021), (.038, .01)], g, 18)
+        m.tube('loop', [(X + cos(a) * .017, -.105 + sin(a) * .017, 0, .0042, .0042) for a in [i / 24 * 2 * pi for i in range(25)]], g, seg=8, cap=False)
+def rock(m, M, X):
+    m.bone('stone', None, (X, 0, 0)); st = m.mat('boulder', '#8b7f74', 'stone', extra=lambda s, g: setattr(s, 'gl', g.ss(.05, .015, g.cracks(g.pos, 7.)[0]) * .9))
+    with m.on('stone'): m.ell('rock', (X, 0, 0), (.2, .18, .19), st, seg=22, ring=16, f=lambda x, y, z: (x * (1 + .16 * sin(y * 5 + z * 3)), y * (1 + .14 * sin(z * 6 + 1)), z * (1 + .15 * sin(x * 5 + y * 4))))
+
 def signature():
     m = Model('weapons'); katana(m, Pic('katana.png'), 0); a = Pic('axe.png'); axe(m, a, 2); shield(m, a, 4); b = Pic('blades.png', holes=((337, 652), (1000, 555))); dagger(m, b, 6); cutlass(m, b, 8); return m
 def forge():
     m = Model('forge'); M = smith(m); talwar(m, M, 0); gada(m, M, 2); trishul(m, M, 4); katar(m, M, 6); return m
-VIEW = dict(signature=[(0, .33, 1.35), (2, .12, 1.35), (4, 0, 1.0), (6, .15, .75), (8, .15, .75)], forge=[(0, .37, 1.25), (2, .22, 1.35), (4, .15, 1.95), (6, .1, .68)])
+def armory():
+    m = Model('armory'); M = smith(m); khanda(m, M, 0); parashu(m, M, 2); bhala(m, M, 4); dhanush(m, M, 6); chakram(m, M, 8); arrow(m, M, 10); knife(m, M, 12); rock(m, M, 14); return m
+VIEW = dict(armory=[(0, .38, 1.35), (2, .17, 1.2), (4, .1, 2.2), (6, 0, 1.55), (8, 0, .5), (10, 0, 1.), (12, .05, .45), (14, 0, .6)], signature=[(0, .33, 1.35), (2, .12, 1.35), (4, 0, 1.0), (6, .15, .75), (8, .15, .75)], forge=[(0, .37, 1.25), (2, .22, 1.35), (4, .15, 1.95), (6, .1, .68)])
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]; mo = globals()[a[0]](); print('TRIS', {b: sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in mo.parts if o.vertex_groups and o.vertex_groups[0].name == b) for b in mo.order})
     if len(a) > 2 and a[1] == 'preview':

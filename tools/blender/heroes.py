@@ -1,4 +1,4 @@
-"""Kai, Agni and Vajra. blender -b --factory-startup --python-exit-code 1 -P tools/blender/heroes.py -- kai [preview <path>]
+"""Kai, Agni, Vajra, Meera, Rudra and Simha. blender -b --factory-startup --python-exit-code 1 -P tools/blender/heroes.py -- kai [preview <path>]
 Units: character about 1.3-1.5 tall, feet at 0, facing +z, x = the character's own left."""
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 from kit import *
@@ -391,6 +391,212 @@ def vajra():
             for i in range(4):
                 def f(u, v, i=i): a = (u - .5) * 2.9; t = (i + v * 1.15) / 4; return (x + sin(a) * .073 * (1 - .22 * t ** 2.5), .012 + cos(a) * lerp(.082, .036, t ** 1.1) + .008, lerp(-.012, .132, t))
                 m.sheet('sab', f, 14, 3, .013, stl if i == 3 else st if i % 2 else steel)
+    return m
+
+# ================================================================== the Indian three
+def buti(col='#f0c04a', nu=9, nv=7, r=.17, metal=.7):  # small woven flowers in rows
+    def f(s, g):
+        u, v = g.uv(); y = v * nv; row = g.m('FLOOR', y); x = u * nu + g.m('MODULO', row, 2.) * .5; a, b = x.fract() - .5, y.fract() - .5; d = (a * a + b * b).max(0.) ** .5; k = g.ss(r, r * .8, d) * g.ss(r * .32, r * .42, d) + g.ss(r * .24, r * .18, d); s.c = g.mix(s.c, col, k); s.m = k * metal; s.r = g.m('ADD', s.r * (1. - k), k * .3); s.H = s.H + k * .8
+    return f
+def tiger(s, g):
+    x, y, z = g.xyz(g.pos); n = g.noise(g.pos, 7., 2.); w = ((z * 62. + n * 9. + (x * 14.).sin() * 1.2).sin()).ss(.35, .62); f = g.noise(g.sc(g.pos, (60., 60., 14.)), 1., 3.); s.c = g.mix(g.mul(s.c, .75 + .5 * f), '#1d1410', w); s.H = s.H + f * .8
+def cross(p, q, w, rx, z0, z1, side=1, lift=.012):  # a cloth worn from the shoulder p down to the hip q, w wide, lying on the chest
+    dx, dy = q[0] - p[0], q[1] - p[1]; L = math.hypot(dx, dy); nx, ny = -dy / L, dx / L
+    def f(u, v):
+        k = (u - .5) * w; x, y = lerp(p[0], q[0], v) + nx * k, lerp(p[1], q[1], v) + ny * k
+        return (x, y, side * (lerp(z0, z1, smooth(0, .45, v)) * math.sqrt(max(.04, 1 - (x / rx) ** 2)) + lift + .003 * sin(u * 11 + v * 5)))
+    return f
+def bead_ring(m, c, r, n, rb, mat, z=1., a0=0, a1=360, dip=0., tilt=0.):
+    for i in range(n): a = rad(lerp(a0, a1, (i + .5) / n)); m.ell('bead', (c[0] + sin(a) * r, c[1] - dip * max(0, cos(a)) ** 1.5 + tilt * sin(a), c[2] + cos(a) * r * z), (rb, rb, rb), mat, seg=10, ring=7)
+def bangles(m, s, ts, r, mat, th=.0042):
+    for t in ts: p = armP(m, s, t); m.tube('bangle', [(p[0] + sin(a) * r, p[1], cos(a) * r, th, th) for a in [i / 24 * 2 * pi for i in range(25)]], mat, seg=8, up=(0, 1, 0), cap=False)
+
+def meera():
+    """lotus archer: green and marigold, long braid with flowers, quiver"""
+    m = Model('meera'); skin = '#e3a77e'; A = lambda n, *a, **k: m.mat(n, *a, **k); GR, MA, PK, GO = '#0f6b4c', '#f0921e', '#d83a72', '#dba033'
+    rig(m, dict(hip=.545, neck=.9, sh=.843, shx=.122, ua=.146, fa=.142, out=.034, lx=.064, th=.232, sn=.222, hand=.045)); R, HC = .222, 1.118
+    green = A('green', GR, 'silk', extra=buti()); gold = A('gold', GO, 'gold'); sk = A('skin', skin, 'skin'); lea = A('leather', '#5a3624', 'leather'); pink = A('pink', PK, 'silk', trim=(GO, 'gold', .001, .1, 'lr')); mar = A('mari', MA, 'cloth'); ruby = A('ruby', '#d8264a', 'gem'); wht = A('jas', '#fff6e2', 'cloth'); hair = A('hair', None, 'hair', extra=streaks, ao=.05)
+    with m.at(0, HC, .012, 0, 0, 0, R):
+        face(m, R, .27, dict(skin=skin, w=1.01, jp=2.0, cheek=.05, chin=.04, nose=.05)); H = ['#120d0c', '#2a1f1b', '#7a5c49', '#1a1311']; it = []
+        for s in (1, -1):
+            for az, e0, e1, w, a2, f in ((10, 86, 26, .27, 46, .02), (24, 84, 12, .3, 44, .03), (44, 82, -6, .32, 34, .04), (66, 78, -30, .3, 20, .05), (84, 70, -52, .27, 8, .06)): it.append(lock(s * az, e0, e1, w, H, az2=s * a2, flare=f, th=.5, lift=.1))
+            for az, e0, e1, w, f in ((74, 34, -74, .11, .1), (92, 20, -80, .12, .1)): it.append(lock(s * az, e0, e1, w, H, az2=s * -8, flare=f, up=-.18, th=.7))
+        for az in (108, 132, 156, 180, -156, -132, -108): it.append(lock(az, 78, -36, .4, H, az2=(180 - abs(az)) * .3 * (1 if az > 0 else -1), th=.5, lift=.11))
+        m.strands('hair', it, hair, voxel=.0046, tris=8000, weight=lambda p: [('head', 1)], solid=[cap('#17110f', 1.07)], relax=3)
+        with m.on('head'):
+            m.tube('chainT', [(0, y, z, .013, .013) for y, z in ((1.16, -.1), (1.17, .2), (1.08, .52), (.93, .76), (.74, .93))], gold, seg=8, up=(1, 0, 0)); m.ell('tikka', (0, .66, .985), (.075, .085, .03), gold, seg=16, ring=10); m.gem('tikg', (0, .66, 1.02), (.036, .042, .022), ruby)
+            for i in range(5): a = rad(-60 + i * 30); m.ell('td', (sin(a) * .085, .66 - cos(a) * .1, .985), (.017, .02, .015), wht, seg=8, ring=6)
+            for s in (1, -1):
+                with m.at(s * 1.06, -.46, -.02): m.ell('stud', (0, .07, 0), (.045, .045, .045), gold, seg=12, ring=8); m.tube('jhum', [(0, .02, 0, .02, .02), (0, -.02, 0, .07, .07), (0, -.09, 0, .105, .105), (0, -.12, 0, .11, .11), (0, -.125, 0, .08, .08)], gold, seg=18); bead_ring(m, (0, -.145, 0), .092, 9, .018, wht)
+            for i in range(17): a = rad(110 + i * 8.75); m.ell('fl', (sin(a) * 1.24, .3 + .05 * sin(i * 2.4) + .1 * cos(a), cos(a) * 1.27 - .04), (.12, .11, .12), wht if i % 3 else mar, seg=10, ring=8, f=lambda x, y, z: (x * (1 + .16 * sin(9 * y + 7 * x)), y, z * (1 + .16 * cos(9 * y + 6 * z))))
+    b = [(0, HC - .02, -.2), (0, HC - .15, -.235), (.005, HC - .29, -.215), (.012, HC - .43, -.2), (.018, HC - .56, -.2), (.02, HC - .66, -.205)]; m.chain('braid', 'head', b, stiff=.1, grav=2.4, drag=.13); P = catmull(b, 44); W = m.along('braid')
+    for ph in range(3): m.tube('plait', [(p.x + sin(i * .62 + ph * 2.094) * .026 * (1 - .4 * i / 44), p.y, p.z + sin(i * 1.24 + ph * 4.19) * .014, .027 * (1 - .45 * i / 44), .024 * (1 - .45 * i / 44)) for i, p in enumerate(P)], A('plait', '#251a17', 'hair', extra=streaks), seg=9, weight=W)
+    for k in (5, 14, 23, 32, 41): p = P[k]; m.tube('btie', [(p.x + sin(a) * .036 * (1 - k * .008), p.y, p.z + cos(a) * .033 * (1 - k * .008), .009, .009) for a in [i / 14 * 2 * pi for i in range(15)]], mar if k % 2 else gold, seg=8, up=(0, 1, 0), cap=False, weight=W)
+    m.tube('btas', [(P[-1].x, P[-1].y + .01, P[-1].z, .014, .014), (P[-1].x, P[-1].y - .03, P[-1].z, .024, .024), (P[-1].x, P[-1].y - .085, P[-1].z, .03, .03)], A('btas', PK, 'cloth'), seg=30, shape=lambda t, v: 1 + .15 * v * cos(t * 9), weight=W)
+    with m.on(bodyW(m)):
+        m.tube('torso', [(0, .52, 0, .098, .08), (0, .565, 0, .088, .072), (0, .62, 0, .078, .064), (0, .68, 0, .086, .072), (0, .735, .004, .1, .086), (0, .785, 0, .106, .08), (0, .835, -.002, .098, .068), (0, .865, -.004, .064, .054)], green, seg=36, sub=1, shape=lambda t, v: 1 + .012 * cos(t * 4 + v * 12))
+        m.tube('neck', [(0, .845, -.004, .047, .043), (0, .9, -.002, .04, .038), (0, .97, 0, .042, .04)], sk, seg=18); m.tube('neckline', [(sin(a) * .066, .857 - .03 * max(0, cos(a)) ** 2, cos(a) * .058 + .006 * max(0, cos(a)) - .003, .0065, .0085) for a in [i / 36 * 2 * pi for i in range(37)]], gold, seg=8, up=(0, 1, 0), cap=False)
+        bead_ring(m, (0, .852, .002), .094, 30, .0066, gold, .8, dip=.038); m.ell('pend', (0, .787, .088), (.017, .02, .008), gold, seg=14, ring=10); m.gem('pg', (0, .787, .095), (.009, .012, .006), ruby)
+        # leather guard and quiver strap
+        m.tube('strap', [(-.094, .826, .035, .006, .014), (-.05, .775, .083, .006, .014), (.012, .7, .086, .006, .014), (.066, .63, .058, .006, .014), (.083, .6, .012, .006, .014)], lea, seg=10); m.tube('strapb', [(-.094, .826, .035, .006, .014), (-.07, .84, -.05, .006, .014), (0, .74, -.09, .006, .014), (.066, .64, -.06, .006, .014), (.083, .6, .012, .006, .014)], lea, seg=10)
+        with m.at(-.012, .727, .092, -.05, 0, .75): m.armor('sbk', [(-.022, .015), (.022, .015), (.022, -.015), (-.022, -.015)], .006, gold, gold, w=.25, dome=.3)
+        m.tube('belt', [(0, .53, 0, .102, .084), (0, .536, 0, .108, .089), (0, .572, 0, .098, .081), (0, .578, 0, .092, .076)], A('belt', GO, 'gold', extra=engraved), seg=36); m.ell('bjewel', (0, .554, .09), (.026, .024, .012), gold, seg=18, ring=12); m.gem('bg', (0, .554, .101), (.014, .015, .008), ruby)
+        bead_ring(m, (0, .536, 0), .112, 30, .006, wht, .84, dip=.022)
+    with m.on('chest'), m.at(.045, .735, -.135, .12, 0, -.42):
+        m.tube('quiver', [(0, -.19, 0, .026, .026), (0, -.185, 0, .034, .034), (0, .1, 0, .044, .044), (0, .115, 0, .046, .046), (0, .117, 0, .036, .036)], A('quiver', '#7c2438', 'leather', extra=filigree(scale=17., th=.03)), seg=24)
+        for y, r_ in ((-.17, .037), (-.04, .041), (.1, .0475)): m.tube('qr', [(0, y, 0, r_, r_), (0, y + .016, 0, r_ + .001, r_ + .001)], gold, seg=24)
+        for i in range(6):
+            a = i / 6 * 2 * pi; x, z = cos(a) * .02, sin(a) * .02; m.tube('ar', [(x, .05, z, .0036, .0036), (x * 1.3, .2, z * 1.3, .0036, .0036)], A('wood', '#8a5a34', 'leather'), seg=6)
+            for q in range(3):
+                with m.at(x * 1.3, .175, z * 1.3, 0, q * 2.094 + a): m.poly('fe', [(0, .025), (.013, .018), (.013, -.022), (0, -.034)], .0016, mar if i % 2 else A('fpink', PK, 'cloth'), .0004)
+    r0 = (.104, .086); sk1 = A('skirt', GR, 'silk', trim=(GO, 'gold', .001, .16, 'b'), extra=buti(nu=5, nv=8, r=.15), ao=.09)
+    for n, a0, a1, fo in (('skF1', -4, 52, 'L'), ('skL', 44, 104, 'L'), ('skB', 96, 184, None), ('skC', -184, -96, None), ('skR', -104, -44, 'R'), ('skF2', -52, 4, 'R')): drape(m, n, 'hips', a0, a1, .54, r0, .31, .15, sk1, .16, fo, fd=.011, nf=4, curve=.9, nv=14)
+    drape(m, 'patka', 'hips', -15, 15, .54, (.112, .094), .3, .15, A('patka', MA, 'silk', trim=(PK, 'silk', .1, .12), extra=buti('#b3193f', 2, 8, .2, 0.)), .16, 'front', nf=1, fd=.004, nv=14)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        with m.on(armW(m, n)):
+            limb(m, 'arm', armP, s, [(-.06, .028, .031), (.06, .034, .035), (.25, .031, .032), (.5, .026, .027), (.62, .027, .028), (.85, .022, .022), (1.02, .019, .02)], sk, seg=18, sub=1); limb(m, 'sleeve', armP, s, [(-.07, .036, .042), (.05, .043, .044), (.24, .04, .041), (.33, .037, .038), (.335, .033, .034)], green, seg=24, sub=1); limb(m, 'scuff', armP, s, [(.295, .039, .04), (.302, .0415, .0425), (.335, .0405, .0415), (.342, .036, .037)], gold, seg=24)
+            if s > 0: limb(m, 'guard', armP, s, [(.6, .031, .031), (.61, .036, .036), (.75, .033, .033), (.9, .029, .029), (.91, .025, .025)], A('guard', '#7c2438', 'leather', extra=filigree(scale=22., th=.03)), seg=22)
+        with m.on('fore' + n): bangles(m, s, (.92, .945, .97) if s > 0 else (.8, .83, .86, .89, .92, .95), .029 if s > 0 else .0285, gold if s > 0 else A('bang', PK, 'lacquer')); bangles(m, s, (.775, .975) if s < 0 else (), .0295, gold)
+        hand(m, s, .042, skin)
+    A('dup', PK, 'silk', trim=(GO, 'gold', .11, .03, 'lrb'), extra=buti(nu=2, nv=16, r=.13))
+    with m.on(bodyW(m)):
+        for q in (1, -1): m.sheet('sash', cross((.082, .862), (-.092, .575), .056, .13, .066, .094, q, .008), 10, 20, .005, m.mats['dup'])
+    for q in (1, -1):
+        with m.on(lambda p, n='L' if q > 0 else 'R': [('arm' + n, .5), ('chest', .5)]): m.ell('cap', (q * .1, .84, 0), (.042, .03, .042), green, seg=22, ring=14)
+    ribbon(m, 'dupA', 'chest', [(.09 + i * .012, .858 + (.012 if i == 1 else 0) - max(0, i - 1) * .07, -.03 - i * .038) for i in range(8)], .085, m.mats['dup'], stiff=.05, grav=1.6); ribbon(m, 'dupB', 'hips', [(-.105 - i * .012, .56 - i * .056, -.01 - i * .012) for i in range(6)], .06, m.mats['dup'], stiff=.05, grav=1.8)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        with m.on(legW(m, n)):
+            limb(m, 'legging', legP, s, [(-.12, .05, .068), (.0, .062, .07), (.2, .063, .066), (.44, .052, .054), (.55, .045, .047), (.7, .041, .044), (.9, .031, .034), (.98, .029, .033)], A('legging', MA, 'silk', extra=stripes(26, '#ffb648', .16)), seg=30, sub=1)
+            for t, r_ in ((.94, .035), (.97, .036)): limb(m, 'anklet', legP, s, [(t, r_ - .004, r_), (t + .004, r_, r_ + .004), (t + .016, r_, r_ + .004), (t + .02, r_ - .004, r_)], gold, seg=22)
+        def jutti(x, y, w, L):
+            m.tube('curl', [(*p, q, q) for p, q in zip(catmull([(x, y * .28, L * .72), (x, y * .4, L * .93), (x, y * .85, L * 1.0), (x, y * .95, L * .86)], 8), (.017, .015, .013, .011, .009, .007, .006, .005, .004))], gold, seg=9, up=(1, 0, 0))
+        boot(m, s, .039, .1, A('shoe', PK, 'silk', extra=filigree(scale=24., th=.03)), A('sole', '#4a2a1c', 'leather'), sandal=jutti)
+    return m
+
+def rudra():
+    """storm ascetic: ash-blue skin, dreadlocks tied high, tiger skin, seed beads"""
+    m = Model('rudra'); skin = '#a7bbd6'; A = lambda n, *a, **k: m.mat(n, *a, **k); NV, SI = '#22345f', '#c4cfdd'
+    rig(m, dict(hip=.585, neck=.955, sh=.893, shx=.152, ua=.16, fa=.152, out=.036, lx=.073, th=.25, sn=.238, hand=.053)); R, HC = .214, 1.17
+    sk = A('skin', skin, 'skin'); sil = A('silver', SI, 'steel'); gold = A('gold', '#d09a34', 'gold'); seed = A('seed', '#7a3a22', 'leather'); nav = A('navy', NV, 'cloth', trim=('#8fb4ff', 'silk', .001, .07, 'b')); lea = A('leather', '#33262a', 'leather'); tig = A('tiger', '#e0892e', 'hair', extra=tiger); glow = A('spark', '#6fb0ff', 'gem', glow=.8); hair = A('hair', None, 'hair', extra=streaks, ao=.05); ash = A('ash', '#e9edf2', 'cloth')
+    with m.at(0, HC, .014, 0, 0, 0, R):
+        face(m, R, .27, dict(skin=skin, w=1.0, jp=2.2, cheek=.03, chin=.055, nose=.065, brow=.02)); H, F = ['#171419', '#3a3036', '#8d7a78', '#221c24'], ['#171419', '#33405f', '#8fb4ff', '#6fa4ff']; it = []
+        for i, az in enumerate((0, 16, -16, 33, -33, 51, -51, 70, -70, 90, -90)): it.append(lock(az, 34 - abs(az) * .32, 86, .165, F if i in (3, 6) else H, blunt=1, r=1.06, lift=.08, th=.62))
+        for az in (112, -112, 135, -135, 158, -158, 180): it.append(lock(az, -26 - (abs(az) - 112) * .22, 84, .27, H, blunt=1, r=1.06, lift=.07, th=.5))
+        for s in (1, -1):
+            for az, e1, w, f in ((78, -62, .085, .1), (96, -80, .1, .16), (112, -74, .1, .2)): it.append(lock(s * az, 30, e1, w, F if az == 96 else H, az2=s * 6, flare=f, up=-.2, th=.9))
+        for az in (128, 150, 172, -172, -150, -128): it.append(lock(az, 10, -84, .13, F if abs(az) == 150 else H, flare=.24, up=-.36, th=.85))
+        m.strands('hair', it, hair, voxel=.0046, tris=9000, weight=lambda p: [('head', 1)], solid=[cap('#1a161b', 1.045, .1)], relax=2)
+        with m.on('head'), m.at(0, 1.02, -.06, -.12):
+            for y in (.02, .1): bead_ring(m, (0, y, 0), .3, 15, .052, seed)
+            it = []
+            for i in range(9): a = i / 9 * 2 * pi; it.append(([(sin(a) * .1, .05, cos(a) * .1), (sin(a) * .3, .24, cos(a) * .3), (sin(a + .5) * .33, .44, cos(a + .5) * .33), (sin(a + 1.1) * .24, .62, cos(a + 1.1) * .24), (sin(a + 1.8) * .08, .7, cos(a + 1.8) * .08)], .13, .85, F if i % 4 == 0 else H, lambda p: V((p.x, .1, p.z)).normalized() if abs(p.x) + abs(p.z) > 1e-4 else V((0, 0, 1)), dict(w0=.8)))
+            for x, z, h in ((.1, -.1, .98), (-.12, -.05, .92), (.02, .1, .9)): it.append(([(x * .4, .5, z * .4), (x, .74, z), (x * 2, h, z * 1.7), (x * 3.4, h - .08, z * 3)], .1, .9, F if x > .05 else H, lambda p: V((0, 0, 1)), {}))
+            m.strands('knot', it, hair, voxel=.0046, tris=3000, weight=lambda p: [('head', 1)], relax=2)
+            with m.at(.0, .27, .34, -.12): m.armor('bolt', [(.03, .2), (-.12, -.01), (-.02, -.01), (-.05, -.2), (.12, .04), (.02, .04)], .035, sil, dome=.5)
+        with m.on('head'):
+            for s in (1, -1): m.tube('hoop', [(s * 1.05, -.46 + cos(a) * .1, sin(a) * .1 - .02, .02, .02) for a in [i / 18 * 2 * pi for i in range(19)]], gold, seg=8, up=(1, 0, 0), cap=False)
+    with m.on(bodyW(m)):
+        m.tube('torso', [(0, .56, 0, .108, .086), (0, .61, 0, .1, .08), (0, .68, 0, .104, .08), (0, .76, 0, .128, .09), (0, .83, 0, .143, .092), (0, .885, -.002, .122, .082), (0, .925, -.004, .072, .062)], sk, seg=36, sub=1, shape=lambda t, v: 1 + .022 * smooth(.35, .6, v) * smooth(.95, .8, v) * (cos(t * 2) + .4 * abs(cos(t))) - .01 * cos(t * 4))
+        for s in (1, -1):
+            with m.at(s * .052, .825, .07, -.1, s * .4): m.ell('pec', (0, 0, 0), (.062, .042, .0165), sk, seg=20, ring=14)
+            for y in (.735, .69, .65): m.ell('ab', (s * .023, y, .071), (.027, .023, .0095), sk, seg=14, ring=10)
+        for s in (1, -1): m.ell('trap', (s * .075, .905, -.012), (.075, .034, .05), sk, seg=22, ring=14)
+        m.tube('neck', [(0, .9, -.002, .055, .052), (0, .97, 0, .049, .047), (0, 1.03, 0, .05, .048)], sk, seg=18)
+        for y in (.80, .787, .774): m.sheet('ashl', lambda u, v, y=y: ((u - .5) * .15, y + (v - .5) * .006 + abs(u - .5) * .02, .094 * math.sqrt(1 - ((u - .5) * .15 / .19) ** 2) + .004), 10, 1, .002, ash)
+        bead_ring(m, (0, .917, .002), .078, 22, .0115, seed, .92, dip=.03); bead_ring(m, (0, .907, .004), .098, 34, .0105, seed, .82, dip=.115); m.ell('tassb', (0, .775, .105), (.012, .016, .01), sil, seg=12, ring=8); m.gem('pen', (0, .748, .106), (.014, .02, .009), glow)
+        # tiger skin over one shoulder
+        for q in (1, -1): m.sheet('tigs', cross((.1, .94), (-.1, .63), .1, .165, .078, .096, q), 14, 24, .009, tig)
+        with m.at(.092, .925, .062, -.4, .5): m.armor('clasp', [(cos(t) * .024, sin(t) * .024) for t in [i / 10 * 2 * pi for i in range(10)]], .01, sil, sil, w=.3, dome=.8); m.gem('cg', (0, 0, .012), (.011, .011, .008), glow)
+        m.tube('belt', [(0, .575, 0, .112, .09), (0, .582, 0, .118, .095), (0, .628, 0, .108, .087), (0, .634, 0, .1, .08)], lea, seg=34); m.tube('rope', [(sin(a) * (.12 + .004 * cos(a * 16)), .604 + .006 * sin(a * 16), cos(a) * (.098 + .004 * cos(a * 16)), .008, .008) for a in [i / 90 * 2 * pi for i in range(91)]], A('rope', '#5f7fc4', 'cloth'), seg=7, up=(0, 1, 0), cap=False)
+        with m.at(0, .604, .104, -.05): m.armor('buck', [(cos(t) * .036 * (1 + .16 * cos(t * 4)), sin(t) * .034 * (1 + .16 * cos(t * 4))) for t in [i / 24 * 2 * pi for i in range(24)]], .012, sil, sil, w=.22, dome=.7); m.gem('bkg', (0, 0, .017), (.014, .014, .01), glow)
+    with m.on('hips'), m.at(-.128, .535, .04, .15, 0, .25): m.tube('damaru', [(0, .032, 0, .027, .027), (0, .03, 0, .029, .029), (0, 0, 0, .009, .009), (0, -.03, 0, .029, .029), (0, -.032, 0, .027, .027)], seed, seg=20); m.tube('dc', [(0, 0, 0, .0125, .0125), (0, .003, 0, .0125, .0125)], sil, seg=14)
+    r0 = (.112, .09); tigd = A('tigerd', '#e0892e', 'hair', extra=tiger, ao=.09)
+    for n, a0, a1, fo, L in (('tgL', 18, 104, 'L', .25), ('tgB', 96, 184, None, .28), ('tgC', -184, -96, None, .26), ('tgR', -104, -18, 'R', .22)): drape(m, n, 'hips', a0, a1, .59, r0, L, .085, tigd, .24, fo, point=.24, fd=.007, nf=3, th=.009)
+    drape(m, 'clF', 'hips', -26, 26, .592, (.106, .084), .36, .06, nav, .2, 'front', point=.12, fd=.007, nf=3, nv=14)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        with m.on(armW(m, n)):
+            limb(m, 'arm', armP, s, [(-.07, .042, .046), (.06, .053, .054), (.24, .052, .052), (.42, .043, .043), (.52, .038, .039), (.62, .042, .042), (.8, .036, .036), (1.02, .028, .029)], sk, seg=22, sub=1); limb(m, 'wrap', armP, s, [(.66, .044, .044), (.67, .047, .047), (.8, .044, .044), (.94, .036, .036), (.95, .032, .032)], A('wrap', '#dfe4ea', 'cloth', extra=stripes(9, '#9fb0c8', .1)), seg=24)
+            limb(m, 'band', armP, s, [(.26, .053, .053), (.268, .057, .057), (.31, .056, .056), (.318, .051, .051)], sil, seg=24)
+        with m.on('fore' + n): p = armP(m, s, .97); bead_ring(m, p, .036, 13, .0085, seed)
+        with m.on('arm' + n): p = armP(m, s, .37); bead_ring(m, p, .053, 17, .0095, seed)
+        hand(m, s, .048, skin)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        with m.on(lambda p, n=n: [('arm' + n, .55), ('chest', .45)]): m.ell('delt', (s * .137, .888, 0), (.056, .044, .054), sk, seg=26, ring=18)
+    shawl2 = A('shawl2', NV, 'cloth', trim=('#8fb4ff', 'silk', .1, .06, 'lrb'), ao=.08)
+    for s in (1, -1): ribbon(m, 'shw' + str(s), 'chest', [(s * (.05 + i * .03), .915 - i * .062, -.09 - i * .04) for i in range(8)], .1, shawl2, stiff=.05, grav=1.5)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        with m.on(legW(m, n)):
+            limb(m, 'dhoti', legP, s, [(-.13, .056, .076), (0, .07, .08), (.16, .078, .083), (.34, .08, .083), (.48, .07, .072), (.56, .052, .054), (.585, .045, .047)], nav, seg=38, sub=1, shape=gather(8, .06, s)); limb(m, 'calf', legP, s, [(.54, .043, .045), (.68, .045, .049), (.85, .034, .038), (1.04, .03, .036)], sk, seg=22, sub=1); limb(m, 'lwrap', legP, s, [(.72, .049, .053), (.73, .051, .055), (.96, .037, .042), (.98, .033, .038)], m.mats['wrap'], seg=24); limb(m, 'tie', legP, s, [(.565, .053, .055), (.572, .057, .059), (.6, .056, .058), (.607, .05, .052)], m.mats['rope'], seg=24)
+        def paduka(x, y, w, L):
+            for q in (1, -1): m.tube('thong', [(*p, .009, .007) for p in catmull([(x + q * w * .98, y * .3, L * .16), (x + q * w * .74, y * .78 + .006, L * .34), (x + q * .004, y * .64 + .006, L * .64)], 10)], lea, seg=8, up=(0, 1, 0))
+            m.ell('knob', (x, y * .72 + .008, L * .64), (.012, .012, .012), sil, seg=12, ring=8)
+        boot(m, s, .045, .108, sk, A('sole', '#5a3a26', 'leather'), sole_h=.022, sandal=paduka)
+    return m
+
+def simha():
+    """royal guard of Vijayanagara: tall brocade cap, moustache, gold lion armour, red cloak"""
+    m = Model('simha'); skin = '#b97a50'; A = lambda n, *a, **k: m.mat(n, *a, **k); MR, GO, CR, TL = '#8c1526', '#dfa22c', '#f4ead4', '#12606a'
+    rig(m, dict(hip=.56, neck=.94, sh=.878, shx=.182, ua=.162, fa=.156, out=.046, lx=.086, th=.238, sn=.226, hand=.057)); R, HC = .204, 1.135
+    sk = A('skin', skin, 'skin'); gold = A('gold', GO, 'gold'); eng = A('eng', GO, 'gold', extra=engraved); mar = A('maroon', MR, 'silk', extra=buti(nu=12, nv=9)); steel = A('steel', '#a9b2bd', 'steel'); lea = A('leather', '#3c2620', 'leather'); ruby = A('ruby', '#e02a3c', 'gem', glow=.15); emer = A('emer', '#1aa06a', 'gem', glow=.1); hair = A('hair', None, 'hair', extra=streaks, ao=.05); mail = A('mail', '#7d858f', 'steel', extra=scales)
+    with m.at(0, HC, .018, 0, 0, 0, R):
+        face(m, R, .17, dict(skin=skin, w=1.03, jp=2.5, cheek=.04, chin=.065, nose=.08, brow=.03)); H = ['#120e0d', '#2a201c', '#6d5648', '#1a1412']; it = []
+        for az in (100, -100, 122, -122, 146, -146, 168, -168): it.append(lock(az, 22, -58, .26, H, flare=.1, th=.55, lift=.08))
+        for s in (1, -1): it.append(lock(s * 84, 24, -34, .1, H, th=.6, lift=.05))
+        m.strands('hair', it, hair, voxel=.0046, tris=3600, weight=lambda p: [('head', 1)], solid=[cap('#17110f', 1.045)], relax=3)
+        st = []  # moustache with turned-up ends, and short beard on the jaw
+        for s in (1, -1):
+            for dy, w in ((0, .085), (-.045, .07)): st.append(([(s * .02, -.43 + dy, 1.0), (s * .2, -.47 + dy, .97), (s * .4, -.45 + dy, .87), (s * .56, -.31 + dy, .82), (s * .6, -.17 + dy, .82)], w, .7, H, lambda p: V((p.x * .3, 0, 1)).normalized(), dict(w0=.75, p=2.6)))
+        m.strands('stache', st, hair, voxel=.0034, tris=1100, weight=lambda p: [('head', 1)], relax=2)
+        with m.on('head'):
+            capm = A('capm', MR, 'silk', extra=buti(nu=11, nv=7, r=.2)); m.tube('kull', [(0, .4, -.05, 1.1, 1.1), (0, .56, -.06, 1.12, 1.13), (0, .8, -.08, 1.05, 1.06), (0, 1.12, -.12, .88, .9), (0, 1.5, -.18, .64, .66), (0, 1.8, -.24, .4, .42), (0, 1.93, -.27, .18, .2)], capm, seg=40, sub=1)
+            for ph in range(3): m.tube('roll', [(sin(a) * (1.13 + .03 * cos(a * 7 + ph * 2.09)), .47 + .085 * sin(a * 7 + ph * 2.09) + .06 * cos(a), cos(a) * (1.13 + .03 * cos(a * 7 + ph * 2.09)) - .05, .09, .09) for a in [i / 84 * 2 * pi for i in range(85)]], A('roll', TL, 'silk') if ph else eng, seg=9, up=(0, 1, 0), cap=False)
+            with m.at(0, .82, 1.0, -.34): m.armor('front', [(0, .34), (.13, .16), (.2, -.04), (.1, -.18), (0, -.24), (-.1, -.18), (-.2, -.04), (-.13, .16)], .06, eng, gold, w=.2, dome=.9); m.gem('fg', (0, -.02, .1), (.07, .095, .05), ruby)
+            m.ell('knob', (0, 1.99, -.28), (.1, .11, .1), gold, seg=16, ring=12); m.tube('ringk', [(sin(a) * .22, 1.83, cos(a) * .23 - .25, .035, .035) for a in [i / 24 * 2 * pi for i in range(25)]], gold, seg=8, up=(0, 1, 0), cap=False)
+            m.strands('plume', [([(.12, 1.0, .82), (.16, 1.4, .8), (.12, 1.78, .66), (-.02, 2.05, .4)], .12, .35, ['#f4ead4', '#ffffff', None, '#e9eef0'], lambda p: V((0, 0, 1)), dict(p=3))], hair, voxel=.004, tris=300, weight=lambda p: [('head', 1)])
+            for s in (1, -1): m.ell('ear', (s * 1.06, -.42, -.02), (.05, .065, .065), gold, seg=14, ring=10)
+    with m.on(bodyW(m)):
+        m.tube('torso', [(0, .53, 0, .134, .106), (0, .6, 0, .13, .104), (0, .68, 0, .138, .106), (0, .78, 0, .166, .118), (0, .855, 0, .176, .116), (0, .905, -.004, .146, .1), (0, .94, -.006, .08, .07)], mail, seg=36, sub=1); m.tube('neck', [(0, .9, -.002, .064, .06), (0, .965, 0, .06, .056), (0, 1.02, 0, .06, .056)], sk, seg=20)
+        m.tube('gorget', [(0, .885, -.004, .112, .09), (0, .892, -.004, .118, .094), (0, .945, -.004, .086, .076), (0, .952, -.004, .08, .07)], eng, seg=34)
+        z = lambda x, k: k * math.sqrt(max(.05, 1 - (x / .2) ** 2))
+        with m.at(0, .8, .105): m.armor('plate', [(-.13, .07), (-.06, .092), (0, .08), (.06, .092), (.13, .07), (.138, -.01), (.108, -.082), (.05, -.112), (0, -.122), (-.05, -.112), (-.108, -.082), (-.138, -.01)], .024, A('plate', MR, 'lacquer'), gold, w=.12, dome=.7, bend=lambda x, y, zz: (x, y, zz - x * x * 2.3))
+        with m.at(0, .806, .134):  # the lion
+            mane = [(sin(i / 28 * 2 * pi) * (.066 if i % 2 else .05), cos(i / 28 * 2 * pi) * (.068 if i % 2 else .052)) for i in range(28)]; m.armor('mane', [(x * 1.12, y * 1.12) for x, y in mane], .022, gold, dome=.5); m.ell('lface', (0, -.002, .022), (.034, .038, .02), gold, seg=22, ring=16); m.ell('muz', (0, -.018, .038), (.018, .014, .013), gold, seg=16, ring=12); m.ell('nose', (0, -.009, .05), (.007, .005, .005), lea, seg=10, ring=8)
+            for s in (1, -1): m.ell('learw', (s * .03, .03, .016), (.011, .012, .008), gold, seg=12, ring=8); m.gem('leye', (s * .014, .008, .039), (.006, .005, .004), ruby)
+        for s in (1, -1):
+            with m.at(s * .05, .665, z(.05, .11), -.04, s * .36): m.armor('belly', [(s * x, y) for x, y in ((-.046, .034), (.044, .038), (.054, 0), (.04, -.036), (-.044, -.04))], .015, eng, gold, w=.14, dome=.6)
+        sash = A('sash', TL, 'silk', trim=(GO, 'gold', .16, .001, 'lr')); m.tube('belt', [(0, .562, 0, .14, .112), (0, .57, 0, .148, .119), (0, .628, 0, .143, .115), (0, .636, 0, .134, .107)], sash, seg=38, shape=lambda t, v: 1 + .012 * cos(v * 16 + 2 * sin(t * 2)))
+        for y in (.573, .625): m.tube('bline', [(sin(t) * .149, y, cos(t) * .12, .005, .005) for t in [i / 40 * 2 * pi for i in range(41)]], gold, seg=7, up=(0, 1, 0), cap=False)
+        with m.at(0, .6, .122): m.armor('buckle', [(cos(t) * .046, sin(t) * .04) for t in [i / 18 * 2 * pi for i in range(18)]], .016, eng, gold, w=.2, dome=.6); m.gem('bkg', (0, 0, .024), (.017, .017, .012), emer)
+        bead_ring(m, (0, .895, .0), .135, 30, .0085, A('pearl', '#fff4e0', 'gem'), .82, dip=.05)
+    r0 = (.142, .114); dh = A('dhoti', CR, 'silk', trim=(MR, 'silk', .06, .1), extra=stripes(14, '#e6d3a8', .1), ao=.09); tas = A('tas', MR, 'silk', trim=(GO, 'gold', .07, .1), extra=buti(nu=4, nv=5))
+    for n, a0, a1, fo in (('dhL', 10, 104, 'L'), ('dhB', 96, 184, None), ('dhC', -184, -96, None), ('dhR', -104, -10, 'R')): drape(m, n, 'hips', a0, a1, .575, r0, .27, .1, dh, .2, fo, fd=.012, nf=4, point=.08)
+    for s in (1, -1): d = 'L' if s > 0 else 'R'; q = (40, 100) if s > 0 else (-100, -40); drape(m, f'ts{d}', 'hips', *q, .585, (.152, .124), .19, .095, tas, .34, d, point=.2, nf=1, fd=.002, th=.012)
+    drape(m, 'patk', 'hips', -19, 19, .58, (.15, .122), .33, .05, A('patk', TL, 'silk', trim=(GO, 'gold', .1, .09), extra=buti(nu=3, nv=9)), .22, 'front', point=.14, nf=1, fd=.003, nv=14)
+    cl = A('cloak', MR, 'cloth', trim=(GO, 'gold', .05, .045), ao=.09)
+    m.chain('cloak', 'chest', [(0, .915 - i * .1, -.105 - .022 * i) for i in range(7)], stiff=.06, grav=2.1, drag=.14); m.sheet('cloak_c', lambda u, v: ((u - .5) * lerp(.27, .5, v ** .8), .925 - v * .62, -.098 - .13 * v + (sin(u * 19) * .013 + .02 * cos((u - .5) * pi)) * smooth(0, .4, v) - .03 * (1 - abs(u - .5) * 2)), 26, 24, .007, cl, weight=m.along('cloak'))
+    for s in (1, -1):
+        with m.on('chest'), m.at(s * .118, .915, -.02): m.ell('clp', (0, 0, .04), (.026, .026, .014), gold, seg=18, ring=12); m.gem('clg', (0, 0, .055), (.012, .012, .008), ruby)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        with m.on(armW(m, n)):
+            limb(m, 'arm', armP, s, [(-.07, .046, .052), (.06, .061, .063), (.24, .062, .062), (.42, .052, .052), (.52, .046, .047), (.62, .05, .05), (.8, .042, .042), (1.03, .033, .034)], sk, seg=24, sub=1); limb(m, 'slv', armP, s, [(-.06, .055, .06), (.05, .068, .07), (.2, .068, .069), (.32, .061, .062), (.335, .055, .056)], mar, seg=28, sub=1); limb(m, 'sb', armP, s, [(.3, .0615, .0625), (.306, .066, .067), (.345, .064, .065), (.352, .057, .058)], gold, seg=26)
+            limb(m, 'vam', armP, s, [(.6, .053, .053), (.61, .06, .06), (.75, .056, .056), (.93, .045, .045), (.94, .04, .04)], eng, seg=26)
+            for a, b, q in ((.6, .64, .063), (.905, .945, .049)): limb(m, 'vr', armP, s, [(a, q - .006, q - .006), (a + .006, q, q), (b - .006, q - .001, q - .001), (b, q - .006, q - .006)], gold, seg=26)
+        p = armP(m, s, .77)
+        with m.on('fore' + n), m.at(p[0] + s * .054, p[1], .004, 0, s * pi / 2): m.gem('vg', (0, 0, 0), (.013, .02, .009), emer)
+        with m.on(lambda p, n=n: [('arm' + n, .75), ('chest', .25)]):
+            for k in (3, 2, 1, 0): lame(m, 'lame', (s * .186, .868, 0), 2.7, .02 + k * .34, .5 + k * .36, (.092 + (3 - k) * .004, .08, .096), eng if k % 2 == 0 else A('lamr', MR, 'lacquer', trim=(GO, 'gold', .05, .2)), .01, s=s)
+            with m.at(s * .225, .94, 0, 0, 0, s * -.55): m.ell('boss', (0, 0, 0), (.026, .015, .026), gold, seg=18, ring=12)
+        hand(m, s, .052, skin)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        with m.on(legW(m, n)):
+            limb(m, 'trs', legP, s, [(-.13, .066, .088), (0, .082, .092), (.18, .086, .09), (.36, .084, .086), (.5, .07, .072), (.56, .058, .06), (.58, .052, .054)], A('trs', CR, 'silk', extra=stripes(22, '#e2cf9e', .12)), seg=36, sub=1, shape=gather(7, .05, s)); limb(m, 'greave', legP, s, [(.55, .056, .058), (.56, .063, .066), (.68, .062, .067), (.85, .05, .056), (.98, .047, .055), (1.0, .043, .05)], steel, seg=24)
+            for a, b, r1 in ((.555, .595, .068), (.94, .985, .053)): limb(m, 'gt', legP, s, [(a, r1 - .006, r1 - .003), (a + .006, r1, r1 + .004), (b - .006, r1 - .001, r1 + .003), (b, r1 - .007, r1 - .003)], gold, seg=24)
+        a, b = legP(m, s, .5), legP(m, s, .76)
+        with m.on('shin' + n):
+            with m.at(a[0], a[1], .078, -.1): m.armor('knee', [(cos(t) * .048, sin(t) * .052) for t in [i / 14 * 2 * pi for i in range(14)]], .018, eng, gold, w=.18, dome=1.1, bend=lambda x, y, z: (x, y, z - x * x * 8))
+            with m.at(b[0], b[1], .058, .06): m.armor('sh', [(-.032, .07), (0, .084), (.032, .07), (.034, 0), (.022, -.06), (0, -.078), (-.022, -.06), (-.034, 0)], .013, eng, gold, w=.16, dome=.6, ridge=.7, bend=lambda x, y, z: (x, y, z - x * x * 9))
+        def moj(x, y, w, L): m.tube('curl', [(*p, q, q) for p, q in zip(catmull([(x, y * .3, L * .72), (x, y * .45, L * .94), (x, y * .95, L * 1.02), (x, y * 1.12, L * .86)], 8), (.022, .019, .017, .014, .012, .01, .008, .006, .005))], gold, seg=9, up=(1, 0, 0))
+        boot(m, s, .053, .125, A('shoe', MR, 'leather', extra=filigree(scale=20., th=.03)), A('sole', '#3a2219', 'leather'), sole_h=.016, sandal=moj)
     return m
 
 
