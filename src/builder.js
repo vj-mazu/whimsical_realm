@@ -45,6 +45,8 @@ export class Builder {
     const sl = Math.hypot(h, d / 2), a = Math.atan2(h, d / 2); for (const s of [1, -1]) this.at(x, y + h, z, 0, () => this.add(new THREE.BoxGeometry(w, th, sl + .1).translate(0, 0, s * sl / 2), st), 1, s * a); return this;
   }
   gableEnd(w, h, d, x, y, z, st) { const o = []; for (const s of [1, -1]) { const X = x + s * w / 2; o.push(X, y, z - d / 2, X, y + h, z, X, y, z + d / 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o, 3)); g.computeVertexNormals(); return this.add(g, st); }
+  /** a modelled door, window or bell (see props.js): remembered here, placed once the building stands. w, h: opening in metres */
+  prop(kind, x, y, z, w = 1, h = 1, ry = 0, d = 1) { this.at(x, y, z, ry, () => (this.props ??= []).push({ kind, m: this.mat.clone().scale(new V(w, h, d)) })); return this; }
   mesh(name, mat = buildMat) { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.p], ['normal', this.n], ['color', this.c], ['aMat', this.m]]) g.setAttribute(k, new THREE.BufferAttribute(a.done(), 3)); const m = new THREE.Mesh(g, mat); this.p = this.n = this.c = this.m = null; m.name = name; m.castShadow = m.receiveShadow = true; return m; }
 }
 export const SQ = [[-1, -1], [1, -1], [1, 1], [-1, 1]].reverse();

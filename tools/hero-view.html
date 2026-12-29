@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Hero viewer</title><style>body{margin:0;background:#8fa3b5}canvas{display:block;filter:saturate(1.4) contrast(1.12)}</style><script type="module">
+// dev only: /tools/hero-view.html?h=kai&a=30   neutral light, no grading
+import * as THREE from 'three';import{loadHero}from'/src/hero-model.js';import{loadSky}from'/src/sky.js';
+const q=new URLSearchParams(location.search),r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.AgXToneMapping;r.toneMappingExposure=1.5;document.body.append(r.domElement);
+const s=new THREE.Scene();s.fog=new THREE.FogExp2(0x9dbde4,0);await loadSky(s);s.getObjectByName('Sky').visible=false;s.background=new THREE.Color(0x9fb2c2);s.environmentIntensity=.95;const l=new THREE.DirectionalLight(0xffd9ab,5.2);l.position.set(-2,3,3.4);s.add(l);
+const c=new THREE.PerspectiveCamera(24,innerWidth/innerHeight,.1,50);const t0=performance.now(),m=await loadHero(q.get('h')??'kai');console.info('built',Math.round(performance.now()-t0),'ms tris',m.tris,'bones',Object.keys(m.B).length);s.add(m.group);
+window.shot=(a,y=.78,d=4.4,ty=.78,pose)=>{const k=a*Math.PI/180;c.position.set(Math.sin(k)*d,y,Math.cos(k)*d);c.lookAt(0,ty,0);if(pose)for(const n in pose)m.B[n]?.rotation.set(...pose[n]);r.render(s,c)};window.M=m;shot(+(q.get('a')??0));window.ready=true;
+</script>

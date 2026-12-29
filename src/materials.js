@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import { NAME } from './layout.js';
+const DECCAN = NAME === 'badami';
 export const LAYERS = ['snow', 'rock', 'redrock', 'grass', 'dirt', 'redsoil', 'paving', 'blocks', 'slatewall', 'plaster', 'thatch', 'shingle', 'planks', 'darkplanks', 'bark', 'moss'];
 export const L = Object.fromEntries(LAYERS.map((n, i) => [n, i]));
 /** simpler shading for weak integrated graphics (or ?quality=low / high) */
 export const lite = (() => { const q = new URLSearchParams(location.search).get('quality'); if (q) return q === 'low'; const c = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }), e = c?.getExtension('WEBGL_debug_renderer_info'), n = e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; c?.getExtension('WEBGL_lose_context')?.loseContext(); return /Intel/i.test(n) && !/Arc/i.test(n); })();
 L.cloth = 16; // plain weave, no texture layer
+/** leaves between the camera and the player are thinned out: x = distance to the player (0 = off), yz = screen size */
+export const uCut = { value: new THREE.Vector3() };
 export const uTime = { value: 0 }, uAmb = { value: new THREE.Color(1, 1, 1) }, uNight = { value: 0 };
 export const noiseTex = (() => { let s = 1234567; const d = new Uint8Array(65536).map(() => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x6D2B79F5 | 0, (s ^ s >>> 13) & 255)), t = new THREE.DataTexture(d, 256, 256, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
 const uni = { tC: { value: null }, tN: { value: null }, tZ: { value: noiseTex }, uT: uTime, uNight };
@@ -56,13 +60,17 @@ function patch(m, vsDecl, vsMain, fsDecl, fsMain, key) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying mat3 vNM;');
   }; m.customProgramCacheKey = () => key; return m;
 }
+/** cut stone of the temples: the grey block texture turned into warm sandstone with rain stains */
+const SANDSTONE = `if(vMat.x>5.5&&vMat.x<8.5){float lu=dot(gS.c,vec3(.36,.4,.24)),q=fb(vW.xz*.7+vW.y*.9);gS.c=mix(gS.c,vec3(1.,.93,.86)*(vMat.x>7.5?.5:.72)*pow(max(lu,.001),.52),.82)*mix(vec3(1.06,.97,.9),vec3(.94,1.,1.04),q);gS.c*=mix(1.,.62,smoothstep(.55,.8,vn(vec2((vW.x+vW.z)*1.1,vW.y*.13+4.)))*(1.-abs(N.y))*.6);}`;
+/** Badami sandstone: level beds of rock, dark rain streaks, pale fresh faces */
+const STRATA = `{float by=P.y+fq(P.xz*.06)*2.4,bd=vn(vec2(by*.9,3.)),fnb=vn(vec2(by*4.2,9.+n1*2.)),up=smoothstep(.75,.25,abs(N.y));rock.c*=mix(1.,mix(.62,1.22,smoothstep(.3,.7,bd))*mix(.84,1.1,fnb),up);float sk=smoothstep(.5,.78,vn(vec2((P.x+P.z)*.55,P.y*.05))*.7+vn(vec2((P.x+P.z)*2.3,P.y*.09))*.3)*up;rock.c=mix(rock.c,rock.c*vec3(.34,.30,.30),sk*.72);rock.c=mix(rock.c,vec3(.74,.40,.20)*(.6+.6*n3),smoothstep(.62,.8,vn(vec2((P.x-P.z)*.16,P.y*.12+5.)))*up*.4);rock.c*=vec3(1.12,.98,.9);}`;
 /** All built structures share this. per-vertex aMat = (layer, uv scale, snow amount) */
 export const buildMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1 }),
   'attribute vec3 aMat;flat varying vec3 vMat;varying vec3 vW;', 'vMat=aMat;vW=(modelMatrix*vec4(position,1.)).xyz;', 'flat varying vec3 vMat;varying vec3 vW;',
-  `if(vMat.x>15.5){float wv=sin(P.x*260.)*sin((P.y+P.z)*260.);gS.c=vec3(.62+.03*wv)*(.8+.4*vn(P.xy*3.+P.z*2.));gS.n=normalize(N+vec3(vn(P.zy*2.2)-.5,0.,vn(P.xy*2.2)-.5)*.22);gS.r=.95;}else gS=tri(floor(vMat.x+.5),P,N,vMat.y);if(abs(vMat.x-9.)<.5){ // mud plaster: hand-smoothed, stained near the ground, fallen away in places to show stone
-   float bl=fb(vW.xz*.5+vW.y*.7),wn=fb(vec2(vW.x+vW.z,vW.y)*.27+11.);gS.c=mix(gS.c,vec3(.50,.235,.135)*(.8+.4*bl),.86);gS.n=normalize(mix(N,gS.n,.12)+vec3(vn(vW.zy*.9)-.5,0.,vn(vW.xy*.9)-.5)*.12);gS.c*=mix(.7,1.,smoothstep(18.,20.4,vW.y+bl*1.4));gS.c=mix(gS.c,gS.c*vec3(1.25,1.2,1.15),smoothstep(.5,.75,wn));float br=smoothstep(.735,.75,fb(vec2(vW.x+vW.z,vW.y)*.42+30.));if(br>.0){S3 q=tri(8.,P,N,.3);q.c*=vec3(1.05,.78,.6);gS=mixS(gS,q,br);}}float m=fb(vW.xz*.35+vW.y*.3);gS.c*=.8+.42*m;
+  `if(vMat.x>15.5){float wv=sin(P.x*260.)*sin((P.y+P.z)*260.);gS.c=vec3(.62+.03*wv)*(.8+.4*vn(P.xy*3.+P.z*2.));gS.n=normalize(N+vec3(vn(P.zy*2.2)-.5,0.,vn(P.xy*2.2)-.5)*.22);gS.r=.95;}else gS=tri(floor(vMat.x+.5),P,N,vMat.y);${DECCAN ? SANDSTONE : ''}if(abs(vMat.x-9.)<.5){ // mud plaster: hand-smoothed, stained near the ground, fallen away in places to show stone
+   float bl=fb(vW.xz*.5+vW.y*.7),wn=fb(vec2(vW.x+vW.z,vW.y)*.27+11.);gS.c=mix(gS.c,vec3(.50,.235,.135)*(.8+.4*bl),.86);gS.n=normalize(mix(N,gS.n,.12)+vec3(vn(vW.zy*.9)-.5,0.,vn(vW.xy*.9)-.5)*.12);gS.c*=mix(.7,1.,smoothstep(${DECCAN ? '2.4,4.6' : '18.,20.4'},vW.y+bl*1.4));gS.c=mix(gS.c,gS.c*vec3(1.25,1.2,1.15),smoothstep(.5,.75,wn));float br=smoothstep(.735,.75,fb(vec2(vW.x+vW.z,vW.y)*.42+30.));if(br>.0){S3 q=tri(8.,P,N,.3);q.c*=vec3(1.05,.78,.6);gS=mixS(gS,q,br);}}float m=fb(vW.xz*.35+vW.y*.3);gS.c*=.8+.42*m;
    float dr=smoothstep(.45,.8,vn(vec2((vW.x+vW.z)*1.3,vW.y*.16)))*(1.-abs(N.y));gS.c*=1.-.3*dr;
-   {float mo=smoothstep(.52,.72,fb(vW.xz*.22+vW.y*.4+20.))*smoothstep(-.2,.9,N.y+.35)*(1.-vMat.z)*step(vW.x,62.)*step(6.5,vMat.x)*step(vMat.x,8.5);gS.c=mix(gS.c,gS.c*vec3(.72,.82,.5),mo*.7);gS.c*=mix(.82,1.,smoothstep(.0,.6,fb(vW.xz*2.+vW.y*2.)));}gS.c*=cloud(vW.xz);if(vColor.r<.13){float f=.75+.25*vn(vec2(uT*3.,vW.x+vW.z));gE=vec3(1.,.46,.13)*uNight*f*1.5*step(.35,h11(floor(vW.xz*.6)));}if(vMat.z>.01){float k=smoothstep(.35,.75,N.y+(m-.5)*.7)*vMat.z;if(k>.01){S3 s=tri(0.,vW,vec3(0,1,0),.22);s.n=N;gS=mixS(gS,s,k);}}`, 'build');
+   {float mo=smoothstep(.52,.72,fb(vW.xz*.22+vW.y*.4+20.))*smoothstep(-.2,.9,N.y+.35)*(1.-vMat.z)*${DECCAN ? '0.' : 'step(vW.x,62.)'}*step(6.5,vMat.x)*step(vMat.x,8.5);gS.c=mix(gS.c,gS.c*vec3(.72,.82,.5),mo*.7);gS.c*=mix(.82,1.,smoothstep(.0,.6,fb(vW.xz*2.+vW.y*2.)));}gS.c*=cloud(vW.xz);if(vColor.r<.13){float f=.75+.25*vn(vec2(uT*3.,vW.x+vW.z));gE=vec3(1.,.46,.13)*uNight*f*1.5*step(.35,h11(floor(vW.xz*.6)));}if(vMat.z>.01){float k=smoothstep(.35,.75,N.y+(m-.5)*.7)*vMat.z;if(k>.01){S3 s=tri(0.,vW,vec3(0,1,0),.22);s.n=N;gS=mixS(gS,s,k);}}`, 'build');
 /** instanced cut rock: aR = (red, snow, tone); mapped in world space so neighbours never repeat */
 export const rockMat = patch(new THREE.MeshStandardMaterial({ roughness: .9 }),
   'attribute vec3 aR;varying vec3 vR;varying float vB;', 'vR=aR;vB=position.y;{mat3 im=mat3(instanceMatrix);vOP=(instanceMatrix*vec4(position,1.)).xyz;vON=normalize(im*(normal/vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2]))));}', 'varying vec3 vR;varying float vB;', `
@@ -77,18 +85,18 @@ barkMat.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader 
 barkMat.customProgramCacheKey = () => 'bark';
 /** terrain: aW = (snow, red, green, path) */
 export const terrainMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }),
-  'attribute vec4 aW;varying vec4 vWt;', 'vWt=aW;', 'varying vec4 vWt;', `
+  'attribute vec4 aW;varying vec4 vWt;', 'vWt=aW;', `varying vec4 vWt;\n#define RR ${DECCAN ? '1.' : 'red'}\n`, `
   float d=length(cameraPosition-P),far=smoothstep(120.,420.,d);float n1=fb(P.xz*.12),n2=fq(P.xz*.021+4.),n3=d<120.?fb(P.xz*.6+9.):.5;
   float sl=1.-N.y;gF=step(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))+.001,smoothstep(300.,390.,d));\n#ifdef LITE\ngF=step(330.,d);\n#endif\n
   float rk=smoothstep(mix(.2,.1,far),mix(.4,.24,far),sl+(n3-.5)*.22+(n1-.5)*.16*far);
   float red=smoothstep(.35,.65,vWt.y+(n1-.5)*.4),sn=smoothstep(.35,.62,vWt.x+(n1-.5)*.45);
-  S3 rock;rock.c=vec3(.3);rock.n=N;rock.r=.9;if(rk>.01)rock=tri2(red>.5?2.:1.,P,N,.085);if(NEAR(d<80.)&&rk>.01){S3 dt=tri(red>.5?2.:1.,P+17.,N,.29);rock.c=mix(rock.c,rock.c*dot(dt.c,vec3(.33))*(red>.5?4.2:4.6),.6);rock.n=normalize(rock.n+dt.n*.7);}
-  {float q=smoothstep(.35,.65,fq(P.xz*.05+P.y*.07+3.));rock.c*=mix(.72,1.18,q);}rock.c*=.75+.5*n2;if(red>.5)rock.c*=mix(vec3(1.1,1.,.92),vec3(.86,.8,.82),smoothstep(.4,.6,vn(vec2(P.y*.45+n1*2.,n2*3.))));
-  else rock.c=mix(rock.c,rock.c*vec3(.7,.86,.52),smoothstep(.5,.75,n1)*vWt.z*.7);
+  S3 rock;rock.c=vec3(.3);rock.n=N;rock.r=.9;if(rk>.01)rock=tri2(RR>.5?2.:1.,P,N,.085);if(NEAR(d<80.)&&rk>.01){S3 dt=tri(RR>.5?2.:1.,P+17.,N,.29);rock.c=mix(rock.c,rock.c*dot(dt.c,vec3(.33))*(RR>.5?4.2:4.6),.6);rock.n=normalize(rock.n+dt.n*.7);}
+  {float q=smoothstep(.35,.65,fq(P.xz*.05+P.y*.07+3.));rock.c*=mix(.72,1.18,q);}rock.c*=.75+.5*n2;if(RR>.5)rock.c*=mix(vec3(1.1,1.,.92),vec3(.86,.8,.82),smoothstep(.4,.6,vn(vec2(P.y*.45+n1*2.,n2*3.))));
+  else rock.c=mix(rock.c,rock.c*vec3(.7,.86,.52),smoothstep(.5,.75,n1)*vWt.z*.7);${DECCAN ? STRATA : ''}
   float wet=smoothstep(1.3,.1,P.y)*step(P.y,3.);
   S3 g=rock,sw=rock;if(sn>.01){S3 s=tri2(0.,P,N,.12);s.c=mix(s.c,vec3(.6,.65,.72),.55);if(NEAR(d<130.)){vec2 e=vec2(.25,0.);vec2 w=P.xz*.55+vec2(n2*3.,0.);float h0=fb(w),hx=fb(w+e),hz=fb(w+e.yx);vec3 dn=vec3(h0-hx,0.,h0-hz)*.9*smoothstep(130.,80.,d);s.n=normalize(s.n+dn);s.c*=mix(1.,.86+.28*h0,smoothstep(130.,80.,d));}s.r=.62;s.c*=mix(vec3(.93,.97,1.04),vec3(1.05,1.03,1.),n2);sw=s;}
   if(rk<.99){
-    if(red>.5)g=tri2(5.,P,N,.18);else if(sn<.995){g=tri2(3.,P,N,.2);if(n1>.42)g=mixS(g,tri2(15.,P,N,.13),smoothstep(.42,.6,n1));g.c*=mix(vec3(.82,1.04,.55),vec3(1.12,1.3,.7),n2)*1.12;g.c=mix(g.c,g.c*vec3(1.35,1.1,.8),smoothstep(.5,.75,n3)*.5);g.c=mix(g.c,vec3(.09,.10,.045),smoothstep(260.,700.,d)*.6);}
+    if(red>.5)g=tri2(5.,P,N,.18);else if(sn<.995){g=tri2(3.,P,N,.2);if(n1>.42)g=mixS(g,tri2(15.,P,N,.13),smoothstep(.42,.6,n1));g.c*=${DECCAN ? 'mix(vec3(1.15,1.12,.55),vec3(1.5,1.36,.72),n2)*1.08' : 'mix(vec3(.82,1.04,.55),vec3(1.12,1.3,.7),n2)*1.12'};g.c=mix(g.c,g.c*vec3(1.35,1.1,.8),smoothstep(.5,.75,n3)*.5);g.c=mix(g.c,vec3(.09,.10,.045),smoothstep(260.,700.,d)*.6);}
     float pth=smoothstep(.35,.6,vWt.w+(n3-.5)*.5);
     if(pth>.01&&red<=.5)g=mixS(g,tri(4.,P,N,.2),pth);else if(pth>.01)g.c*=1.+.18*pth;
     if(sn>.01){float bare=max(pth*.8,smoothstep(.6,.72,n1)*.35)*(1.-far);g=mixS(g,sw,sn*(1.-bare));}

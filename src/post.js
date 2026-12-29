@@ -4,7 +4,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { lite } from './materials.js';
+import { lite, uNight } from './materials.js';
 const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const DEPTH = `uniform sampler2D tD;uniform vec2 nf;uniform vec2 pj;float lz(vec2 p){float d=textureLod(tD,p,0.).r;return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}`;
 /** scene render (MSAA) + half-resolution ambient occlusion from depth */
@@ -24,13 +24,13 @@ class ScenePass extends Pass {
   }
   setSize(w, h) { this.rt.setSize(w, h); this.a.setSize(w >> 1, h >> 1); this.b.setSize(w >> 1, h >> 1); this.U.px.value.set(2 / w, 2 / h); }
   render(r, write) {
-    r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.camera); const e = this.camera.projectionMatrixInverse.elements; this.U.pj.value.set(e[0], e[5]);
+    r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.camera); const e = this.camera.projectionMatrixInverse.elements; this.U.pj.value.set(e[0], e[5]); this.U.nf.value.set(this.camera.near, this.camera.far);
     this.qc.material.uniforms.on.value = this.ao ? 1 : 0; if (this.ao) { r.setRenderTarget(this.a); this.qa.render(r); r.setRenderTarget(this.b); this.qb.render(r); } r.setRenderTarget(this.renderToScreen ? null : write); this.qc.render(r);
   }
 }
-const GRADE = { uniforms: { tDiffuse: { value: null } }, vertexShader: VS, fragmentShader: `varying vec2 u;uniform sampler2D tDiffuse;void main(){vec2 px=1./vec2(textureSize(tDiffuse,0));vec3 c=texture2D(tDiffuse,u).rgb,n=texture2D(tDiffuse,u+vec2(0.,px.y)).rgb,s=texture2D(tDiffuse,u-vec2(0.,px.y)).rgb,e=texture2D(tDiffuse,u+vec2(px.x,0.)).rgb,w=texture2D(tDiffuse,u-vec2(px.x,0.)).rgb;vec3 mn=min(c,min(min(n,s),min(e,w))),mx=max(c,max(max(n,s),max(e,w)));c=clamp(c+(c-(n+s+e+w)*.25)*.32,mn-.02,mx+.02);c=max(c,0.);float l=dot(c,vec3(.299,.587,.114));{float st=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=max(mix(vec3(l),c,1.42-.3*st),0.);};c=mix(c,c*c*(3.-2.*c),.42);c*=mix(vec3(.97,1.,1.045),vec3(1.025,1.,.965),smoothstep(.15,.8,l));vec2 q=u-.5;c*=1.-dot(q,q)*.26;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}` };
+const GRADE = { uniforms: { tDiffuse: { value: null }, uNight }, vertexShader: VS, fragmentShader: `varying vec2 u;uniform sampler2D tDiffuse;uniform float uNight;void main(){vec2 px=1./vec2(textureSize(tDiffuse,0));vec3 c=texture2D(tDiffuse,u).rgb,n=texture2D(tDiffuse,u+vec2(0.,px.y)).rgb,s=texture2D(tDiffuse,u-vec2(0.,px.y)).rgb,e=texture2D(tDiffuse,u+vec2(px.x,0.)).rgb,w=texture2D(tDiffuse,u-vec2(px.x,0.)).rgb;vec3 mn=min(c,min(min(n,s),min(e,w))),mx=max(c,max(max(n,s),max(e,w)));c=clamp(c+(c-(n+s+e+w)*.25)*.32,mn-.02,mx+.02);c=max(c,0.);float l=dot(c,vec3(.299,.587,.114));{float st=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=max(mix(vec3(l),c,1.42-.3*st),0.);};c=mix(c,c*c*(3.-2.*c),.42);c*=mix(vec3(.97,1.,1.045),vec3(1.025,1.,.965),smoothstep(.15,.8,l));{float y=dot(c,vec3(.299,.587,.114)),warm=smoothstep(.0,.12,c.r-c.g);c=mix(c,y*vec3(.62,.92,1.45),.62*uNight*uNight*(1.-warm)*(1.-smoothstep(.35,.7,y)));}vec2 q=u-.5;c*=1.-dot(q,q)*.26;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}` };
 export function makePost(renderer, scene, camera) {
   const s = renderer.getDrawingBufferSize(new THREE.Vector2()), c = new EffectComposer(renderer, new THREE.WebGLRenderTarget(s.x, s.y, { type: THREE.HalfFloatType, depthBuffer: false })), sp = new ScenePass(scene, camera);
-  const bl = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), .16, .5, 1.5), bs = bl.setSize.bind(bl); bl.setSize = (w, h) => bs(w / 2, h / 2); c.addPass(sp); if (!lite) c.addPass(bl); c.addPass(new OutputPass()); c.addPass(new ShaderPass(GRADE)); sp.setSize(s.x, s.y);
+  const bl = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), .16, .5, 1.5), bs = bl.setSize.bind(bl); bl.setSize = (w, h) => bs(w / 2, h / 2); c.addPass(sp); if (!lite) c.addPass(bl); c.addPass(new OutputPass()); c.addPass(new ShaderPass(new THREE.ShaderMaterial(GRADE))); sp.setSize(s.x, s.y);
   return { scenePass: sp, render: () => c.render(), setSize: (w, h) => { c.setPixelRatio(renderer.getPixelRatio()); c.setSize(w, h); }, async compile() { renderer.setRenderTarget(sp.rt); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); } };
 }

@@ -4,25 +4,21 @@ import { loadLayers, uTime } from './materials.js';
 import { loadSky } from './sky.js';
 import { buildTerrain, loadTerrain, ground, hydroTexture } from './terrain.js';
 import { buildWater } from './water.js';
-import { MAP, POINTS, SUN } from './layout.js';
-import { buildStructures } from './structures.js';
-import { buildScenery, preload } from './scenery.js';
+import { MAP, POINTS, SUN, NAME } from './layout.js';
 import { makePost } from './post.js';
 import { lite } from './materials.js';
 import { makeWalk } from './walk.js';
 import { installHaze } from './haze.js';
-import { buildRocks } from './rocks.js';
-import { buildLife } from './life.js';
 import { makeDaytime } from './daytime.js';
 import { setupUI } from './ui.js';
+import { makeFx } from './fx.js';
+import { makeHeroes } from './hero.js';
+import { makeFight } from './fight.js';
+import { preloadWeapons } from './weapons.js';
+import { makeSound } from './sound.js';
+import { lodUpdate, split } from './lod.js';
 
-export const VIEWS = { // name: [camera, target]
-  overview: [[2, 78, 160], [6, 27, -30]], top: [[4, 250, 1], [4, 0, 0]], banyan: [[-14, 27, 14], [17, 23, -30]], kedarnath: [[-62, 24, 26], [-95, 17, -8]],
-  pass: [[-28, 44, 2], [-50, 25, -46]], kailash: [[72, 34, -14], [102, 36, -72]], citadel: [[66, 36, 36], [108, 24, -4]], grove: [[34, 20, 74], [62, 7, 34]],
-  ghat: [[-16, 7, 38], [-2, 1.5, 53]], bazaar: [[53, 11, 44], [41, 7, 49]], trishul: [[4, 36, -72], [17, 35, -87]],
-  waterwheel: [[10, 9, 64], [27, 4, 50]], ford: [[27, 9, 90], [27, 2, 64]],
-  river: [[-22, 8, 57], [16, 5, 24]], court: [[-32, 20, 44], [-6, 10, 6]], ropebridge: [[-10, 38, -40], [-30, 26, -66]], village: [[-34, 17, 62], [-68, 9, 34]], waterfall: [[-21, 13, -14], [-40, 13, -39]],
-};
+const { preload, build, VIEWS, LABELS, TITLE } = await (NAME === 'badami' ? import('./badami.js') : import('./himalaya.js'));
 const q = new URLSearchParams(location.search), bar = document.getElementById('bar'), msg = document.getElementById('msg');
 const step = (t, p) => { msg.textContent = t; bar.style.width = p + '%'; return new Promise(r => setTimeout(r, 0)); };
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -41,26 +37,27 @@ async function init() {
   
   const sun = new THREE.DirectionalLight(0xffd9ab, 5.2); sun.position.set(...SUN); sun.target.position.set(5, 0, -5); sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -165, right: 165, top: 135, bottom: -135, near: 10, far: 420 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .12; scene.add(sun, sun.target);
-  await step('Shaping the Himalaya', 50); scene.add(buildTerrain());
-  await step('Filling the rivers', 60); installHaze(); scene.add(buildWater(hydroTexture()));
-  await step('Building temples', 68); const st = await buildStructures(); scene.add(st.group);
-  await step('Planting forests', 78); const sc = await buildScenery(st); scene.add(sc.group, buildRocks(st)); const life = buildLife(st); scene.add(life.group); const day = makeDaytime({ renderer, scene, sun });
+  await step(TITLE, 50); scene.add(await buildTerrain());
+  await step('Filling the water', 60); installHaze(); scene.add(buildWater(hydroTexture()));
+  const st = await build(step); st.objects.forEach(split); scene.add(...st.objects); const day = makeDaytime({ renderer, scene, sun });
   await step('Warming up', 92); const post = makePost(renderer, scene, camera); setView(q.get('view') || 'overview', true);
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
-  const updates = [...st.updates, ...sc.updates, ...life.updates], walk = makeWalk({ scene, camera, controls, canvas: renderer.domElement }), ui = setupUI({ walk, day, VIEWS, setView, scene, controls, camera }), clock = new THREE.Timer(); await post.compile();
+  const snd = makeSound(camera), bells = st.bells ?? null, fx = makeFx(scene), heroes = makeHeroes({ scene, renderer, camera, fx, target: post.scenePass.rt, snd }); if (bells) bells.snd = snd; snd.setFires(st.fires);
+  const updates = st.updates, walk = makeWalk({ scene, camera, controls, canvas: renderer.domElement, heroes, fx, snd, bells }), fight = makeFight({ walk, heroes, fx, snd, scene, camera, map: NAME, lite }), ui = setupUI({ heroes, walk, snd, fight, map: NAME, day, VIEWS, LABELS, setView, scene, controls, camera }), clock = new THREE.Timer(); await Promise.all([post.compile(), heroes.first()]);
   if (q.get('time')) day.set(q.get('time'), true); let acc = 0, frames = 0, last = 0; // lowers resolution if the average over 60 frames is slow
   const frame = now => {
     clock.update(now); const dt = Math.min(.05, clock.getDelta()); uTime.value += dt;
     if (tween) { tween.k = Math.min(1, tween.k + dt / 1.6); const e = tween.k * tween.k * (3 - 2 * tween.k); camera.position.lerpVectors(tween.p0, tween.p, e); controls.target.lerpVectors(tween.t0, tween.t, e); if (tween.k === 1) tween = null; }
-    if (walk.on) walk.update(dt); else { const t = controls.target, cx = THREE.MathUtils.clamp(t.x, MAP.x0 + 30, MAP.x1 - 30), cz = THREE.MathUtils.clamp(t.z, MAP.z0 + 30, MAP.z1 - 25); camera.position.x += cx - t.x; camera.position.z += cz - t.z; t.x = cx; t.z = cz;
+    if (walk.on) { walk.update(dt); fx.update(dt, renderer.domElement.height); } else { const t = controls.target, cx = THREE.MathUtils.clamp(t.x, MAP.x0 + 30, MAP.x1 - 30), cz = THREE.MathUtils.clamp(t.z, MAP.z0 + 30, MAP.z1 - 25); camera.position.x += cx - t.x; camera.position.z += cz - t.z; t.x = cx; t.z = cz;
     controls.update(); const g = Math.max(0, ground(camera.position.x, camera.position.z)) + 1.7; if (camera.position.y < g) camera.position.y = g; }
-    for (const u of updates) u(uTime.value, dt, camera); day.update(dt); ui.update(); post.render();
+    for (const u of updates) u(uTime.value, dt, camera); lodUpdate(camera); day.update(dt); ui.update(); snd.update(dt, walk.on ? walk.pos : null); post.render();
     const ms = now - last; last = now; if (ms < 250) { acc += ms; if (++frames === 60) { if (acc / 60 > 22 && !q.has('fixed') && (post.scenePass.ao || renderer.getPixelRatio() > .6)) { if (post.scenePass.ao && acc / 60 > 30) post.scenePass.ao = false; else renderer.setPixelRatio(Math.max(.6, renderer.getPixelRatio() * .88)); post.setSize(innerWidth, innerHeight); } acc = frames = 0; } }
   };
   renderer.setAnimationLoop(frame); addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); });
   await step('Ready', 100); document.getElementById('load').classList.add('off');
   const gl = renderer.getContext(), ex = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = ex ? gl.getParameter(ex.UNMASKED_RENDERER_WEBGL) : ''; if (/Intel/i.test(gpu) && !/Arc/i.test(gpu) && !sessionStorage.gpuNote) { const n = document.getElementById('note'); n.hidden = false; n.querySelector('button').onclick = () => { n.hidden = true; sessionStorage.gpuNote = 1; }; }
-  window.MAPGAME = { walk, post, day, Raycaster: THREE.Raycaster, scene, camera, controls, renderer, setView, POINTS, ground, gpu: ex && gl.getParameter(ex.UNMASKED_RENDERER_WEBGL), ready: true };
+  setTimeout(async () => { await heroes.rest(); await preloadWeapons(); await new Promise(r => (window.requestIdleCallback ?? setTimeout)(() => { walk.warm(); r(); })); }, 1200); // so that Play starts at once
+  window.MAPGAME = { frame, heroes, fight, snd, bells, fx, walk, post, day, Raycaster: THREE.Raycaster, scene, camera, controls, renderer, setView, POINTS, ground, gpu: ex && gl.getParameter(ex.UNMASKED_RENDERER_WEBGL), ready: true };
 }
 init().catch(e => { console.error(e); msg.textContent = 'Could not load the map: ' + e.message; });
