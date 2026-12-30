@@ -14,7 +14,13 @@ export function makeWorld(scene) {
     scene.traverse(c => { if (!c.isMesh) return; if (c.isInstancedMesh) { const kind = /Trunk/.test(c.name) ? 1 : c.name === 'Rocks_Cut' ? 2 : /Pillar/.test(c.name) ? 3 : 0; if (!kind) return; for (let i = 0; i < c.count; i++) { c.getMatrixAt(i, m); m.decompose(p, q, s); if (kind === 1) post(p.x, p.z, .34 * s.x, p.y + 9); else if (kind === 3) post(p.x, p.z, .36 * Math.max(s.x, s.z), p.y + 3 * s.y, p.y - 1); else if (s.x > .55) post(p.x, p.z, Math.min(s.x, s.z) * .72, p.y + s.y * .62); } return; }
       if (!c.userData.solid && (c.name === 'Kailash_Alcove' || !c.geometry.attributes.aMat && !/Gold/.test(c.name) || /Garland|Rangoli|Lantern/.test(c.name))) return; c.geometry.computeBoundsTree = computeBoundsTree; c.geometry.computeBoundsTree({ indirect: true }); c.raycast = acceleratedRaycast; c.updateMatrixWorld(); c.geometry.computeBoundingSphere(); solids.push(c); });
   }
-  const cast = (x, y, z, d, far) => { rc.set(o.set(x, y, z), d); rc.near = 0; rc.far = far; return rc.intersectObjects(solids, false)[0]; };
+  /** only the few buildings whose box the ray passes through are asked; m remembers where a moving one was */
+  const boxes = [], some = [], hits = [], box = c => { const q = { c, m: c.matrixWorld.clone(), b: new THREE.Box3().copy(c.geometry.boundingBox ?? (c.geometry.computeBoundingBox(), c.geometry.boundingBox)).applyMatrix4(c.matrixWorld).expandByScalar(.01) }; return q; };
+  const meets = (b, x, y, z, d, far) => { let a = 0, e = far; const lo = b.min, hi = b.max; for (let i = 0; i < 3; i++) { const p = i ? i > 1 ? z : y : x, v = i ? i > 1 ? d.z : d.y : d.x, l = i ? i > 1 ? lo.z : lo.y : lo.x, h = i ? i > 1 ? hi.z : hi.y : hi.x; if (Math.abs(v) < 1e-9) { if (p < l || p > h) return false; continue; } let s = (l - p) / v, t = (h - p) / v; if (s > t) { const k = s; s = t; t = k; } if (s > a) a = s; if (t < e) e = t; if (a > e) return false; } return true; };
+  const cast = (x, y, z, d, far) => {
+    if (!boxes.length) for (const c of solids) boxes.push(box(c)); some.length = hits.length = 0; for (let i = 0; i < boxes.length; i++) { let q = boxes[i]; if (!q.m.equals(q.c.matrixWorld)) q = boxes[i] = box(q.c); if (meets(q.b, x, y, z, d, far)) some.push(q.c); }
+    if (!some.length) return; rc.set(o.set(x, y, z), d); rc.near = 0; rc.far = far; return rc.intersectObjects(some, false, hits)[0];
+  };
   const W = { prepare, cast, hard: false, floorAt(x, y, z) { const g = ground(x, z), h = cast(x, y + KNEE, z, DOWN, KNEE + 30); W.hard = !!h && h.point.y > g + .015; return h ? Math.max(g, h.point.y) : g; }, near(x, z, fn) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of posts.get(`${Math.floor(x / 6) + i},${Math.floor(z / 6) + j}`) ?? []) fn(...p); } };
   return W;
 }

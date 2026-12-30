@@ -1,7 +1,7 @@
 // Doors, windows, the citadel gate and the temple bells, made in Blender (tools/blender/props.py). One file holds them all, each on its own bone; here they are cut apart, placed, and the bells can be rung.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Builder } from './builder.js'; import { picture } from './tex.js'; import { lighter, lightest, farther, cells } from './lod.js';
+import { Builder } from './builder.js'; import { tiny } from './materials.js'; import { picture } from './tex.js'; import { lighter, lightest, farther, cells } from './lod.js';
 const V = THREE.Vector3;
 /** one Blender file with many pieces, each on its own bone: cut apart into { name: geometry } */
 export async function cutProps(file) {
@@ -16,7 +16,7 @@ export async function cutProps(file) {
 /** carved stone (tools/blender/heritage.py, hampi.py), as many copies as the temples ask for; each piece is taken from the first file that has it. files: [[name, tint]]. Pillars also stop the player (see body.js) */
 export async function buildCarved(list, files = [['heritage', [1.32, 1.24, 1.16]]]) {
   const kits = await Promise.all(files.map(async ([f, c]) => { const q = await cutProps(f); q.m.color.setRGB(...c); return q; })), geo = {}, mat = {}, group = new THREE.Group(), by = {}; group.name = 'Carved'; for (const q of kits) for (const k in q.geo) if (!geo[k]) { geo[k] = q.geo[k]; mat[k] = q.m; } for (const o of list) (by[o.kind] ??= []).push(o.m);
-  for (const k in by) { if (!geo[k]) { console.warn('no carving', k); continue; } const lo = await lightest(await lighter(geo[k], .16, .04)); for (const c of cells(by[k], x => [x.elements[12], x.elements[14]], 32)) { const o = new THREE.InstancedMesh(geo[k], mat[k], c.length); c.forEach((x, i) => o.setMatrixAt(i, x)); o.name = /pillar/.test(k) ? 'Carved_Pillar' : 'Carved_' + k; o.castShadow = !/jali|ganas|beasts|kudu|towergods/.test(k); o.receiveShadow = true; group.add(farther(o, lo)); } }
+  for (const k in by) { if (!geo[k]) { console.warn('no carving', k); continue; } const rough = tiny && !/guardian|couple|nataraja|vishnu|elephant/.test(k), lo = await lightest(await lighter(geo[k], rough ? Math.min(.16, 800 * 3 / (geo[k].index?.count ?? 1e5)) : .16, rough ? .08 : .04, rough ? ['Permissive'] : [])); for (const c of cells(by[k], x => [x.elements[12], x.elements[14]], 32)) { const o = new THREE.InstancedMesh(geo[k], mat[k], c.length); c.forEach((x, i) => o.setMatrixAt(i, x)); o.name = /pillar/.test(k) ? 'Carved_Pillar' : 'Carved_' + k; o.castShadow = !/jali|ganas|beasts|kudu|towergods/.test(k); o.receiveShadow = true; group.add(farther(o, lo)); } }
   return group;
 }
 export async function buildProps(list) {

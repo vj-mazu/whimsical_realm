@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP, BRIDGES, H_LOW, rng, noise, noise3, mix, smooth, clamp, pathD, floorD, isleD, redD, riverD } from './core/maps/himalaya.js';
 import { ground, slope } from './terrain.js';
-import { rockMat } from './materials.js'; import { lighter, farther, cells } from './lod.js';
+import { rockMat, tiny } from './materials.js'; import { lighter, lightest, farther, cells } from './lod.js';
 const V = THREE.Vector3;
 /** boulder cut out of a sphere by random planes; k blends the cuts a little so edges look worn */
 function cutRock(seed, detail, tall) {
@@ -27,6 +27,6 @@ export async function buildRocks(st) {
   }
   // clusters of midstream boulders that break the current
   for (let i = 0; i < 150; i++) { const x = mix(-55, 80, R()), z = mix(-90, 118, R()), rd = riverD(x, z)[0]; if (rd > -1.2 || rd < -4.6 || noise(x * .11, z * .11) < .12) continue; const w = .5 + R() * 1.1; put(x, -.25, z, w, w * .75); }
-  const D = new THREE.Object3D(); let n = 0; for (const [i, G0] of G.entries()) { if (!L[i].length) continue; const l0 = await lighter(G0, .2, .05); for (const C of cells(L[i], q => [q.x, q.z])) { const share = o => { const g = new THREE.BufferGeometry(); for (const k in o.attributes) g.setAttribute(k, o.attributes[k]); g.setIndex(o.index); return g; }, g = share(G0), lo = share(l0), m = new THREE.InstancedMesh(g, rockMat, C.length), a = new Float32Array(C.length * 3); C.forEach((q, j) => { D.position.set(q.x, q.y, q.z); D.rotation.set(q.rx, q.ry, q.rz); D.scale.set(q.w, q.h, q.d); D.updateMatrix(); m.setMatrixAt(j, D.matrix); a.set(q.a, j * 3); }); const ar = new THREE.InstancedBufferAttribute(a, 3); g.setAttribute('aR', ar); lo.setAttribute('aR', ar); m.name = 'Rocks_Cut'; m.castShadow = m.receiveShadow = true; group.add(farther(m, lo)); } n += L[i].length; }
+  const D = new THREE.Object3D(); let n = 0; for (const [i, G0] of G.entries()) { if (!L[i].length) continue; const l0 = await lighter(G0, .2, .05); if (tiny) await lightest(l0); for (const C of cells(L[i], q => [q.x, q.z])) { const share = o => { const g = new THREE.BufferGeometry(); for (const k in o.attributes) g.setAttribute(k, o.attributes[k]); g.setIndex(o.index); return g; }, g = share(G0), lo = share(l0), l2 = l0.userData.far && share(l0.userData.far), m = new THREE.InstancedMesh(g, rockMat, C.length), a = new Float32Array(C.length * 3); C.forEach((q, j) => { D.position.set(q.x, q.y, q.z); D.rotation.set(q.rx, q.ry, q.rz); D.scale.set(q.w, q.h, q.d); D.updateMatrix(); m.setMatrixAt(j, D.matrix); a.set(q.a, j * 3); }); const ar = new THREE.InstancedBufferAttribute(a, 3); g.setAttribute('aR', ar); lo.setAttribute('aR', ar); if (l2) { l2.setAttribute('aR', ar); lo.userData.far = l2; } m.name = 'Rocks_Cut'; m.castShadow = m.receiveShadow = true; group.add(farther(m, lo)); } n += L[i].length; }
   console.info('cut rocks', n); return group;
 }

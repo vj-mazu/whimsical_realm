@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { height, MAP, NAME } from './layout.js';
 import { NX, NZ, STEP, FAR, FLOW, farAxis, unpack } from './terrain-data.js';
-import { terrainMat } from './materials.js'; import { tiles } from './lod.js';
+import { terrainMat } from './materials.js'; import { tiles, plain } from './lod.js';
 let D;
 export async function loadTerrain() { const r = await fetch(import.meta.env.BASE_URL + `terrain-${NAME}.bin`); if (!r.ok) throw new Error('terrain'); D = unpack(await r.arrayBuffer()); }
 export async function buildTerrain() {
   const g = new THREE.Group(); g.name = 'Terrain'; const xs = i => MAP.x0 + i * STEP, zs = j => MAP.z0 + j * STEP;
-  g.add(...await tiles(mesh(NX, NZ, xs, zs, D.H, D.W, D.A), NX, NZ)); const far = mesh(FAR, FAR, farAxis, farAxis, D.FH, D.FW, null); far.castShadow = false; g.add(far); return g;
+  g.add(...await tiles(mesh(NX, NZ, xs, zs, D.H, D.W, D.A), NX, NZ)); const far = mesh(FAR, FAR, farAxis, farAxis, D.FH, D.FW, null); far.castShadow = false; await plain(far, (x, z) => x > MAP.x0 + 6 && x < MAP.x1 - 6 && z > MAP.z0 + 6 && z < MAP.z1 - 6); g.add(far); return g;
 }
 function mesh(nx, nz, fx, fz, H, W, A) {
   const n = nx * nz, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Uint8Array(n * 3).fill(255), idx = new Uint32Array((nx - 1) * (nz - 1) * 6), X = Float32Array.from({ length: nx }, (_, i) => fx(i)), Z = Float32Array.from({ length: nz }, (_, i) => fz(i));

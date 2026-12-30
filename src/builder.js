@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { L, buildMat } from './materials.js';
+import { L, buildMat, tiny } from './materials.js';
 const M4 = THREE.Matrix4, V = THREE.Vector3, col = new THREE.Color();
 let seed = 99; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 // face templates: vertices as [sign xyz, inset xyz]
@@ -18,11 +18,11 @@ export class Builder {
     const P = g.attributes.position, N = g.attributes.normal, v = new V(), nm = new THREE.Matrix3().getNormalMatrix(this.mat), l = L[st.l ?? 'blocks'], s = st.s ?? .3, sn = st.snow ?? this.snow; col.set(st.c ?? 0xffffff); const k = st.k ?? 1;
     for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(this.mat); this.p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z); this.c.push(col.r * k, col.g * k, col.b * k); this.m.push(l, s, sn); } return this;
   }
-  /** box with worn (chamfered) edges, so edges catch light */
+  /** box with worn (chamfered) edges, so edges catch light. Phones: plain edges, a third of the triangles, the same walls and floors */
   box(w, h, d, x, y, z, st, ry = 0, rx = 0, rz = 0) {
     const m = Math.min(w, h, d), c = st?.e ?? Math.min(.045, m * .14); return this.at(x, y, z, ry, () => {
       const M = this.mat.elements, sc = 1 / Math.hypot(M[0], M[1], M[2]), l = L[st.l ?? 'blocks'], s = st.s ?? .3, sn = st.snow ?? this.snow, k = st.k ?? 1, H = [w / 2, h / 2, d / 2]; col.set(st.c ?? 0xffffff); const r = col.r * k, g = col.g * k, b = col.b * k;
-      for (const [q, nx, ny, nz] of m < .13 ? HARD : SOFT) { const X = (M[0] * nx + M[4] * ny + M[8] * nz) * sc, Y = (M[1] * nx + M[5] * ny + M[9] * nz) * sc, Z = (M[2] * nx + M[6] * ny + M[10] * nz) * sc; for (const v of q) { const a = v[0] * H[0] - v[3] * c, e = v[1] * H[1] - v[4] * c + H[1], f = v[2] * H[2] - v[5] * c; this.p.push(M[0] * a + M[4] * e + M[8] * f + M[12], M[1] * a + M[5] * e + M[9] * f + M[13], M[2] * a + M[6] * e + M[10] * f + M[14]); this.n.push(X, Y, Z); this.c.push(r, g, b); this.m.push(l, s, sn); } }
+      for (const [q, nx, ny, nz] of tiny || m < .13 ? HARD : SOFT) { const X = (M[0] * nx + M[4] * ny + M[8] * nz) * sc, Y = (M[1] * nx + M[5] * ny + M[9] * nz) * sc, Z = (M[2] * nx + M[6] * ny + M[10] * nz) * sc; for (const v of q) { const a = v[0] * H[0] - v[3] * c, e = v[1] * H[1] - v[4] * c + H[1], f = v[2] * H[2] - v[5] * c; this.p.push(M[0] * a + M[4] * e + M[8] * f + M[12], M[1] * a + M[5] * e + M[9] * f + M[13], M[2] * a + M[6] * e + M[10] * f + M[14]); this.n.push(X, Y, Z); this.c.push(r, g, b); this.m.push(l, s, sn); } }
     }, 1, rx, rz);
   }
   /** one step: riser block plus separate hand-laid tread slabs. top = tread height, f = direction the step faces along z */
@@ -30,8 +30,8 @@ export class Builder {
     this.box(w - .06, h - .13, d, x, top - h, z, { ...st, k: (st.k ?? 1) * .84 }); const n = Math.max(2, Math.round(w / 1.45)), W = []; let t = 0; for (let i = 0; i < n; i++) { const q = .7 + rnd() * .6; W.push(q); t += q; } let u = x - w / 2;
     for (const q of W) { const sw = q / t * w; this.box(sw - .025, .15, d + .07, u + sw / 2, top - .15 + (rnd() - .5) * .022, z + f * (.035 + (rnd() - .5) * .025), { ...st, k: (st.k ?? 1) * (.88 + rnd() * .26), e: .022 + rnd() * .02 }, (rnd() - .5) * .008, 0, (rnd() - .5) * .008); u += sw; }
   }
-  cyl(rt, rb, h, x, y, z, st, seg = 12) { const g = new THREE.CylinderGeometry(rt, rb, h, seg); g.translate(x, y + h / 2, z); return this.add(g, st, seg < 9); }
-  lathe(pts, x, y, z, st, seg = 20) { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); g.translate(x, y, z); return this.add(g, st); }
+  cyl(rt, rb, h, x, y, z, st, seg = 12) { const g0 = seg; if (tiny) seg = Math.min(seg, 9); const g = new THREE.CylinderGeometry(rt, rb, h, seg); g.translate(x, y + h / 2, z); return this.add(g, st, g0 < 9); }
+  lathe(pts, x, y, z, st, seg = 20) { if (tiny && seg > 12) seg = Math.max(10, seg >> 1); const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); g.translate(x, y, z); return this.add(g, st); }
   /** loft polygon plan ([x,z] ccw) through levels [y, scale] */
   loft(plan, levels, st, x = 0, y = 0, z = 0, cap = true) {
     const o = [], n = plan.length, P = (i, l) => [x + plan[i % n][0] * l[1], y + l[0], z + plan[i % n][1] * l[1]];
@@ -52,7 +52,7 @@ export class Builder {
 export const SQ = [[-1, -1], [1, -1], [1, 1], [-1, 1]].reverse();
 const side = [[-.8, .8], [-.56, .8], [-.56, .9], [-.26, .9], [-.26, 1], [.26, 1], [.26, .9], [.56, .9], [.56, .8]];
 export const RATHA = [0, 1, 2, 3].flatMap(k => side.map(([x, z]) => { for (let i = 0; i < k; i++)[x, z] = [z, -x]; return [x, z]; }));
-export const lobes = (n, d) => Array.from({ length: n * 4 }, (_, i) => { const a = -i / (n * 4) * Math.PI * 2, r = 1 - d * (.5 - .5 * Math.cos(i / 4 * Math.PI * 2)); return [Math.cos(a) * r, Math.sin(a) * r]; });
+const LP = tiny ? 2 : 4; export const lobes = (n, d) => Array.from({ length: n * LP }, (_, i) => { const a = -i / (n * LP) * Math.PI * 2, r = 1 - d * (.5 - .5 * Math.cos(i / LP * Math.PI * 2)); return [Math.cos(a) * r, Math.sin(a) * r]; });
 const LOB = lobes(20, .16);
 /** Indian temple vocabulary */
 export function kalash(g, x, y, z, s) { g.lathe([[0, 0], [.32, .02], [.2, .16], [.46, .42], [.5, .62], [.36, .84], [.14, .92], [.26, 1.02], [.12, 1.12], [.07, 1.5], [0, 1.9]].map(p => [p[0] * s, p[1] * s]), x, y, z, { c: 0xffffff }, 16); }

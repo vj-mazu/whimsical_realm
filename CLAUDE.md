@@ -16,7 +16,7 @@ Write every module so it can be reused in an Android build. The route to Android
 4. What is written on the screen goes through the functions in `src/web/hud.js`; `fight.js` and `walk.js` only call them.
 5. Phone and PC players share rooms. Messages are plain JSON; when their fields change, update the server and `tools/fight-test.mjs` too, and raise `VERSION` in `src/core/version.js`.
 6. Assets stay in open formats: `.glb`, `.webp`, `.ogg`, and plain binary for terrain.
-7. Weak graphics matter: keep the `lite` path working and use `src/lod.js` for heavy shapes. Anything first shown during a fight must exist (hidden) when the map loads, or the picture stops while its shader is made.
+7. Weak graphics matter: keep the `lite` path (weak PCs) and the `tiny` path (phones, `?touch`; they must stay cool) working and use `src/lod.js` for heavy shapes. Anything first shown during a fight must exist (hidden) when the map loads, or the picture stops while its shader is made.
 
 Run `node tools/portable-test.mjs` after every change (it checks rules 1, 2 and the layers) and `node tools/touch-test.mjs` after changing controls or the screen layout.
 

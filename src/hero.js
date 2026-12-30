@@ -1,7 +1,7 @@
 // Brings the characters to life: blended poses (stand, walk, run, jump, crouch, climb, tread water, front crawl), hair and cloth that lag behind, ground shadow and element effects.
 import * as THREE from 'three'; import { store, idle } from './platform.js';
 import { loadHero } from './hero-model.js'; import { upload } from './tex.js';
-import { uSky } from './sky.js'; import { OCC, occU } from './materials.js';
+import { uSky } from './sky.js'; import { OCC, occU, tiny } from './materials.js';
 import { DROP, EMBER, LEAF, CHIP, DUST } from './fx.js';
 import { WEAPONS, HERO } from './core/combat.js';
 import { ANIM, GUARD, HURT, DOWN } from './core/anim.js';
@@ -28,7 +28,7 @@ function makeShade(scene, renderer) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, S * 2), qm), M = new THREE.Matrix4(); quad.name = 'Hero_Shade'; quad.matrixAutoUpdate = false; quad.renderOrder = .8; quad.visible = false; quad.frustumCulled = false; scene.add(quad);
   return { quad, rt, mesh(body) { const o = new THREE.SkinnedMesh(body.geometry, m); o.bind(body.skeleton, new THREE.Matrix4()); o.frustumCulled = false; o.matrixAutoUpdate = false; return o; }, scene: sc, cam,
     add(g) { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; return o; },
-    draw(o, world, pos, floor, normal, k, more = []) { quad.visible = k > .02; if (!quad.visible) return; u.uP.value.set(pos.x, floor, pos.z); u.uN.value.copy(normal); u.uS.value.copy(uSky.sun.value); if (u.uS.value.y < .5) { u.uS.value.y = .5; u.uS.value.normalize(); } const A = u.uA.value.set(1, 0, 0).addScaledVector(normal, -normal.x).normalize(), B2 = u.uB.value.crossVectors(normal, A); M.makeBasis(A, B2, normal).setPosition(pos.x + normal.x * .025, floor + normal.y * .025, pos.z + normal.z * .025); quad.matrix.copy(M); qm.uniforms.k.value = k;
+    draw(o, world, pos, floor, normal, k, more = [], keep = false) { quad.visible = k > .02; if (!quad.visible) return; u.uP.value.set(pos.x, floor, pos.z); u.uN.value.copy(normal); u.uS.value.copy(uSky.sun.value); if (u.uS.value.y < .5) { u.uS.value.y = .5; u.uS.value.normalize(); } const A = u.uA.value.set(1, 0, 0).addScaledVector(normal, -normal.x).normalize(), B2 = u.uB.value.crossVectors(normal, A); M.makeBasis(A, B2, normal).setPosition(pos.x + normal.x * .025, floor + normal.y * .025, pos.z + normal.z * .025); quad.matrix.copy(M); qm.uniforms.k.value = k; if (keep) return;
       o.matrix.copy(world); if (sc.children[0] !== o || sc.children.length !== more.length + 1 || more[0] && sc.children[1] !== more[0]) { sc.clear(); sc.add(o, ...more); } const old = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(sc, cam); renderer.setRenderTarget(old); } };
 }
 /** glowing sweep left behind by a blade */
@@ -124,8 +124,9 @@ export function makeHero(key, fx, shader, m, scene, snd, mine = true) {
   /** 1: drawn sharp over the finished world; 0: together with the world, needed in water, which covers the legs */
   let layer = -1; const level = n => { if (n === layer) return; layer = n; m.group.traverse(o => o.isMesh && o.layers.set(n)); };
 
+  let fresh2 = 0; // phones draw the outline of the shadow anew only now and then
   const api = {
-    key, def, shade, pics: m.pics, group: G, body: m.body, bones: B, tris: m.tris, shake: 0, trails, get weapon() { return wk; }, get attacking() { return atk; }, get down() { return fall; }, get two() { return twoK; }, parts: () => parts,
+    near: 0, key, def, shade, pics: m.pics, ink: m.ink, group: G, body: m.body, bones: B, tris: m.tris, shake: 0, trails, get weapon() { return wk; }, get attacking() { return atk; }, get down() { return fall; }, get two() { return twoK; }, parts: () => parts,
     /** put other weapons into the hands */
     async arm(k) { const n = ++wtick; const p = await weaponParts(k); if (n !== wtick) return; for (const h in parts) parts[h].removeFromParent(); parts = p; wk = k; hold = HOLD[WEAPONS[k].hold]; sparts = Object.values(p).map(o => shader.add(o.geometry)); for (const h of ['R', 'L']) { if (p[h]) B['wep' + h].add(p[h]); trails[h].tint(WEAPONS[k].trail); } if (p.S) { B.foreL.add(p.S); const f = B.handL.userData.rest; p.S.position.set(def.chest[0] * .72, f.y * .62, .01); p.S.rotation.y = PI / 2; } atk = null; layer = -1; pull = bowK = away = 0; },
     /** play a move (see combat.js) */
@@ -151,7 +152,7 @@ export function makeHero(key, fx, shader, m, scene, snd, mine = true) {
       second(); archer(s.pitch ?? s.look[1]); hang(dt, swim, swim ? -9 : s.pos.y); 
       blinkT -= dt; if (blinkT < 0) blinkT = 1.6 + Math.random() * 3.6; m.blink.value = blinkT < .11 ? 1 : 0;
       // shadow
-      shader.draw(shade, m.group.matrixWorld, s.pos, s.floor, s.normal, swim || s.floor < -.05 || !G.visible ? 0 : .62 * (lit += (shadeK - lit) * k(8)) * (1 - smooth(.8, 5, s.pos.y - s.floor)) * (1 - m.gone.value), sparts.map((o, i) => { const q = Object.values(parts)[i]; if (q) o.matrix.copy(q.matrixWorld); return o; }));
+      shader.draw(shade, m.group.matrixWorld, s.pos, s.floor, s.normal, swim || s.floor < -.05 || !G.visible ? 0 : .62 * (lit += (shadeK - lit) * k(8)) * (1 - smooth(.8, 5, s.pos.y - s.floor)) * (1 - m.gone.value), sparts.map((o, i) => { const q = Object.values(parts)[i]; if (q) o.matrix.copy(q.matrixWorld); return o; }), tiny && fresh2++ % (this.near > 9 ? 6 : 2) > 0);
       this.effects(dt, s, p0, swim); after(dt, s, show); was = s.mode; if (s.mode === 'air') s.fell = s.vy;
     },
     effects(dt, s, p0, swim) {

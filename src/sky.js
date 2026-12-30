@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { uNight } from './materials.js';
+import { uNight, tiny } from './materials.js'; import { picture } from './tex.js';
 export const uSky = { tint: { value: new THREE.Color(1, 1, 1) }, glow: { value: new THREE.Color(0, 0, 0) }, sun: { value: new THREE.Vector3(0, 1, 0) } };
 export async function loadSky(scene) {
-  const B = import.meta.env.BASE_URL, [buf, map] = await Promise.all([fetch(B + 'env.bin').then(r => r.arrayBuffer()), new THREE.TextureLoader().loadAsync(B + 'sky.webp')]);
+  const B = import.meta.env.BASE_URL, [buf, map] = await Promise.all([fetch(B + 'env.bin').then(r => r.arrayBuffer()), tiny ? picture(B + 'sky.webp', { div: 2, up: true }) : new THREE.TextureLoader().loadAsync(B + 'sky.webp')]);
   const s = new Uint8Array(buf), f = new Float32Array(256 * 128 * 4); for (let i = 0; i < f.length; i += 4) { const e = 2 ** (s[i + 3] - 128) / 256; const j = i; f[j] = s[i] * e; f[j + 1] = s[i + 1] * e; f[j + 2] = s[i + 2] * e; f[j + 3] = 1; }
   // rows are stored top-down; flip for GL
   const g = new Float32Array(f.length); for (let y = 0; y < 128; y++) g.set(f.subarray(y * 1024, y * 1024 + 1024), (127 - y) * 1024);

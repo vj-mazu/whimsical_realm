@@ -9,7 +9,7 @@ import { EMBER, DROP, DUST, CHIP } from './fx.js';
 import { HEROES } from './hero.js';
 import { shotMesh } from './weapons.js';
 import { makePowers, makePots } from './powers.js';
-import { ground } from './terrain.js';
+import { ground } from './terrain.js'; import { tiny } from './materials.js';
 // view: what is written on the screen (src/web/hud.js)
 const V = THREE.Vector3, TEAM = ['Blue', 'Red'], COL = ['#5fb4ff', '#ff7566'], BOTS = ['Arjuna', 'Bhima', 'Karna', 'Hanuma', 'Pulakeshi', 'Durga', 'Surya', 'Rana', 'Chennamma', 'Rayanna', 'Tipu', 'Abhimanyu', 'Obavva', 'Harihara', 'Bukka'], SKILL = { easy: .25, normal: .55, hard: .88 };
 export function makeFight({ walk, heroes, fx, snd, scene, camera, map, view }) {
@@ -114,7 +114,7 @@ export function makeFight({ walk, heroes, fx, snd, scene, camera, map, view }) {
       for (const p of P.values()) {
         if (p.id === me) continue; if (p.act && t > p.actT + p.act.d * 1000) p.act = null; const s = p.st; s.aim = undefined;
         if (p.bot && p.o === cid) bot(p, dt, t, foes); else remote(p, dt); const h = p.h; if (!h) continue;
-        const dx = p.pos.x - camera.position.x, dy = p.pos.y + 1 - camera.position.y, dz = p.pos.z - camera.position.z, d = Math.hypot(dx, dy, dz), vis = d < 3 || (dx * cf.x + dy * cf.y + dz * cf.z) / d > .45; p.near = d; if ((p.tick = (p.tick + 1) % 6) === 0 || !p.body) { if (!p.body && p.tick === 0) { s.floor = W.floorAt(p.pos.x, p.pos.y, p.pos.z); s.hard = W.hard; } }
+        const dx = p.pos.x - camera.position.x, dy = p.pos.y + 1 - camera.position.y, dz = p.pos.z - camera.position.z, d = Math.hypot(dx, dy, dz), vis = d < 3 || (dx * cf.x + dy * cf.y + dz * cf.z) / d > .45; p.near = h.near = d; if (tiny) h.ink(d < 9); if ((p.tick = (p.tick + 1) % 6) === 0 || !p.body) { if (!p.body && p.tick === 0) { s.floor = W.floorAt(p.pos.x, p.pos.y, p.pos.z); s.hard = W.hard; } }
         if (h.down > .02 && !p.lay) { p.lay = 1; slope(s, p.pos); } else if (h.down < .01 && p.lay) { p.lay = 0; s.normal.set(0, 1, 0); }
         h.group.visible = vis && d < 160 && Math.hypot(dx, dy + .25, dz) > 1.05; if (vis && d < 160 || p.tick % 3 === 0) h.update((vis ? dt : dt * 3) * (stop > 0 && p === foe ? .06 : 1), s); if (p.safe > t) h.group.visible &&= (t / 90 | 0) % 2 === 0;
         // nobody stands inside another

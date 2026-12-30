@@ -35,6 +35,8 @@ Every key can be changed on the **Controls** page. `H` shows them during a fight
 
 On a phone or tablet: left thumb moves (push to the edge to run), right side turns the view, buttons strike.
 
+**Phones stay cool by themselves:** the game draws 30 pictures a second, uses small pictures and light shapes, and leaves out small things far away. Settings has **Graphics** (Cool or Sharper) and **Pictures a second** (30 cool, 60 warm). To see it on a computer add `?touch` or `?quality=phone`.
+
 ## Fighters
 
 | Fighter | Power |

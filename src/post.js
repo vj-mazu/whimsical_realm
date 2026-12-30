@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { lite, uNight, uRes, uOcc, NOTHING } from './materials.js';
+import { lite, tiny, uNight, uRes, uOcc, NOTHING } from './materials.js';
 const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', V2 = THREE.Vector2;
 const DEPTH = `uniform highp sampler2D tD;uniform vec2 nf;uniform vec2 pj;float lz(vec2 p){float d=textureLod(tD,p,0.).r;return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}`;
 const quad = (uniforms, fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false }));
@@ -19,7 +19,7 @@ const FINISH = `varying vec2 u;uniform sampler2D tC;uniform float uNight,fade;\n
 float l=dot(c,vec3(.299,.587,.114));{float st=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=max(mix(vec3(l),c,1.42-.3*st),0.);}c=mix(c,c*c*(3.-2.*c),.42);c*=mix(vec3(.97,1.,1.045),vec3(1.025,1.,.965),smoothstep(.15,.8,l));{float y=dot(c,vec3(.299,.587,.114)),warm=smoothstep(.0,.12,c.r-c.g);c=mix(c,y*vec3(.62,.92,1.45),.62*uNight*uNight*(1.-warm)*(1.-smoothstep(.35,.7,y)));}vec2 q=u-.5;c*=1.-dot(q,q)*.26;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}`;
 export function makePost(renderer, scene, camera) {
   // weak graphics: 4 bytes a point instead of 8 (no see-through value, which nothing here needs)
-  const HF = lite ? { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } : { type: THREE.HalfFloatType }, small = { minFilter: THREE.LinearFilter, depthBuffer: false }, sz = new V2(); let scale = lite ? .66 : .85, ao = !lite;
+  const HF = lite ? { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } : { type: THREE.HalfFloatType }, small = { minFilter: THREE.LinearFilter, depthBuffer: false }, sz = new V2(); let scale = tiny ? .7 : lite ? .66 : .85, ao = !lite;
   const world = new THREE.WebGLRenderTarget(4, 4, { ...HF, samples: lite ? 0 : 2, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }), full = new THREE.WebGLRenderTarget(4, 4, { ...HF, samples: lite ? 2 : 4 }), a = lite ? null : new THREE.WebGLRenderTarget(4, 4, small), b = lite ? null : new THREE.WebGLRenderTarget(4, 4, small);
   const U = { tD: { value: world.depthTexture }, nf: { value: new V2(camera.near, camera.far) }, pj: { value: new V2() }, px: { value: new V2() } };
   const qa = quad(U, `varying vec2 u;uniform vec2 px;${DEPTH}
@@ -37,7 +37,7 @@ export function makePost(renderer, scene, camera) {
     render() {
       const r = renderer, auto = r.autoClear; uOcc.n.value.set(camera.near, camera.far); uOcc.d.value = NOTHING; camera.layers.set(0); r.setRenderTarget(world); r.clear(); r.render(scene, camera); const e = camera.projectionMatrixInverse.elements; U.pj.value.set(e[0], e[5]); U.nf.value.set(camera.near, camera.far);
       if (ao) { r.setRenderTarget(a); qa.render(r); r.setRenderTarget(b); qb.render(r); } qc.material.uniforms.on.value = ao ? 1 : 0; r.setRenderTarget(full); r.clear(); r.autoClear = false; qc.render(r);
-      uOcc.d.value = world.depthTexture; camera.layers.set(1); const m = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; r.render(scene, camera); r.shadowMap.needsUpdate = m; camera.layers.set(0); uOcc.d.value = NOTHING;
+      uOcc.d.value = world.depthTexture; camera.layers.set(1); const m = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; scene.matrixWorldAutoUpdate = false; /* just done above */ r.render(scene, camera); scene.matrixWorldAutoUpdate = true; r.shadowMap.needsUpdate = m; camera.layers.set(0); uOcc.d.value = NOTHING;
       if (bloom) { bloom.renderToScreen = false; bloom.render(r, null, full, 0, false); } r.setRenderTarget(null); qd.material.uniforms.toneMappingExposure.value = r.toneMappingExposure; qd.render(r); r.autoClear = auto;
     },
     async compile() { scene.traverse(o => o.isLight && o.layers.enable(1)); camera.layers.enableAll(); renderer.setRenderTarget(world); await renderer.compileAsync(scene, camera); camera.layers.set(0); renderer.setRenderTarget(null); },

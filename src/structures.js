@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Builder, SQ, RATHA, kalash, amalaka, shikhara, mould, pillar, phamsana, chajja, mandapa, chhatri, stairs } from './builder.js';
 import { cliffTop, BRIDGES, CENTER, PATHS, H_LOW, H_UP, STALLS, TENTS, cl, rng, noise3, smooth, mix, pathD } from './core/maps/himalaya.js';
 import { ground } from './terrain.js';
-import { terrainMat } from './materials.js';
+import { terrainMat, tiny } from './materials.js'; import { lighter } from './lod.js';
 import { buildProps } from './props.js';
 const gltf = new GLTFLoader(); export const loadModel = n => gltf.loadAsync(`${import.meta.env.BASE_URL}models/${n}.glb`).then(g => { g.scene.updateMatrixWorld(true); return g.scene; });
 export const goldMat = new THREE.MeshStandardMaterial({ color: 0xf0ae42, metalness: 1, roughness: .4, envMapIntensity: 1.6, emissive: 0x7a4300, emissiveIntensity: .35 });
@@ -16,7 +16,7 @@ export async function buildStructures() {
   // structure with gold: gold is accumulated in world space
   const putG = (name, x, y, z, ry, fn, o) => gold.at(x, y, z, ry, () => put(name, x, y, z, ry, b => fn(b, gold), o));
   const both = (b, x, y, z, ry, fn, s = 1) => b.at(x, y, z, ry, () => gold.at(x, y, z, ry, () => fn(), s), s);
-  const eleGeo = await loadModel('carved_wooden_elephant').then(s => { let g; s.traverse(o => { if (o.isMesh) g = o.geometry.clone().applyMatrix4(o.matrixWorld); }); g.computeBoundingBox(); const bb = g.boundingBox, k = 1 / (bb.max.y - bb.min.y); g.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); g.scale(k, k, k); return new THREE.BufferGeometry().copy(g); });
+  const eleGeo = await loadModel('carved_wooden_elephant').then(s => { let g; s.traverse(o => { if (o.isMesh) g = o.geometry.clone().applyMatrix4(o.matrixWorld); }); g.computeBoundingBox(); const bb = g.boundingBox, k = 1 / (bb.max.y - bb.min.y); g.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); g.scale(k, k, k); return tiny ? lighter(g, .25, .03) : new THREE.BufferGeometry().copy(g); });
 
   // ---------------- Kedarnath (Team 1)
   put('Team1_Courtyard', -92, 12.6, -4, 0, b => {

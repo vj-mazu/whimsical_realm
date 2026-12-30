@@ -179,7 +179,7 @@ These are plugs. Write a file with the same functions and change one import in `
 | Screen text | `src/web/hud.js` | Return the same functions as `makeHud`: `gear press no enter leave aim help walk fight powers tag pop note kill say hush combo hurt score bar table tables board` |
 | Pages: home, room, pause, results | `src/web/ui.js` | Call `fight.begin()`, `fight.ready()`, `fight.quit()`, `heroes.pick()` and `heroes.arm()`, and listen with `fight.events` and `fight.ended` |
 | Which key does what | `src/web/keys.js` | One line for each action |
-| Settings and address | `src/platform.js` | Export the same names: `option has store serverUrl joinLink openMap remember copyText idle newAudio gpuName weakGpu touch inApp onServerPc cleanServer` |
+| Settings and address | `src/platform.js` | Export the same names: `option has store serverUrl joinLink openMap remember copyText idle newAudio gpuName weakGpu touch phone inApp onServerPc cleanServer` |
 
 A game controller, for example, needs only this:
 
@@ -209,7 +209,19 @@ Not built yet, and not tried on a real phone. The shortest way is a web-based ap
 2. The game sees that it is in an app and shows a **Server address** box. Touch controls appear by themselves. Try both in a browser with `?app&touch`.
 3. Keep `server/` on a computer or a hosted machine. It does not go into the app.
 4. A page loaded as `https` cannot connect to a plain `ws://` address. Use an `http` page scheme with cleartext traffic allowed, or give the server https.
-5. Measure the speed on a real phone early.
+5. Phones get their own light mode (`tiny` in `src/materials.js`, switched on by `phone` in `src/platform.js`). It works in any wrapper, because it asks whether a finger is the main pointer. Do not turn off hardware acceleration in the web view.
+6. Measure the speed on a real phone early.
+
+What the light mode does, and where:
+
+| Part | Where |
+|---|---|
+| 30 pictures a second, 8 while paused; smaller picture behind the fighters when it is late | `calm` and `makePace` in `src/main.js` |
+| Pictures at half size, relief at a quarter | `src/tex.js`, `src/materials.js` |
+| Light shapes, larger groups, small things hidden far away | `src/lod.js` (`slim`, `fade`, `lightest`, `plain`), `src/builder.js` |
+| Lighter fighters and weapons | `src/hero-model.js`, `src/weapons.js` |
+
+A new map gets most of this by itself when it uses `farther`, `cells` and `Builder`. Names decide the rest: see `GONE` and `slim` in `src/lod.js`. Walls, floors and trees that stop a player must stay, because phone and PC players share rooms; check with `PHONE=1 node tools/nav-test.mjs <map>`. Aim for fewer than 700 thousand triangles, 350 draw calls and 250 MB of pictures.
 
 ## 10. Before you hand over a part
 

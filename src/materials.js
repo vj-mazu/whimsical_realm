@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { NAME } from './layout.js';
-import { option, store, weakGpu } from './platform.js';
+import { option, store, weakGpu, phone } from './platform.js';
 const HAMPI = NAME === 'hampi', DECCAN = NAME === 'badami' || HAMPI; // Hampi: same light and dry earth, but grey-pink granite in place of red sandstone
 export const LAYERS = ['snow', 'rock', 'redrock', 'grass', 'dirt', 'redsoil', 'paving', 'blocks', 'slatewall', 'plaster', 'thatch', 'shingle', 'planks', 'darkplanks', 'bark', 'moss'];
 export const L = Object.fromEntries(LAYERS.map((n, i) => [n, i]));
 /** simpler shading for weak graphics (or ?quality=low / high) */
-const want = option('quality') ?? store.get('quality'); export const lite = want === 'low' ? true : want === 'high' ? false : weakGpu;
+const ask = option('quality'), want = ask ?? store.get('quality'); export const tiny = ask === 'phone' || phone && !ask, /* phones: more pixels, the same light shapes */ fine = tiny && store.get('phoneq') === 'sharp', lite = tiny || (want === 'low' ? true : want === 'high' ? false : weakGpu); // tiny: phones, whatever was saved for computers. Must stay cool and small in memory; walls, ground and places of things are the same as in lite
 L.cloth = 16; // plain weave, no texture layer
 /** leaves between the camera and the player are thinned out: x = distance to the player (0 = off), yz = screen size */
 export const uCut = { value: new THREE.Vector3() };
@@ -27,14 +27,20 @@ export async function loadLayers(renderer, tick) {
   })));
   for (const [k, b, S] of [['tC', C, lite ? 512 : 1024], ['tN', N, Q]]) {
     const t = new THREE.DataArrayTexture(b, S, S, n); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-    t.generateMipmaps = true; t.anisotropy = 8; if (k === 'tC') t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; uni[k].value = t; renderer.initTexture(t); t.image = { data: null, width: S, height: S, depth: n }; // on the GPU now; free 64 MB
+    t.generateMipmaps = true; t.anisotropy = tiny ? 2 : 8; if (k === 'tC') t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; uni[k].value = t; renderer.initTexture(t); t.image = { data: null, width: S, height: S, depth: n }; // on the GPU now; free 64 MB
   }
 }
-const GLSL = `${lite ? '\n#define NEAR(x) false\n#define LITE\n' : '\n#define NEAR(x) (x)\n'}`+/* glsl */`
+const GLSL = `${lite ? '\n#define NEAR(x) false\n#define LITE\n' + (tiny ? '#define TINY\n' : '') : '\n#define NEAR(x) (x)\n'}`+/* glsl */`
 uniform highp sampler2DArray tC; uniform highp sampler2DArray tN;uniform sampler2D tZ;
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return textureLod(tZ,(i+f+.5)/256.,0.).r;}
+
+#ifdef TINY
+float fb(vec2 p){return vn(p)*.6+vn(p*3.1+7.)*.4;}float fq(vec2 p){return vn(p);}
+#else
 float fb(vec2 p){return vn(p)*.5+vn(p*2.1+7.)*.3+vn(p*4.3+3.)*.2;}
 float fq(vec2 p){return vn(p)*.62+vn(p*2.3+7.)*.38;}
+#endif
+
 float h11(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 struct S3{vec3 c;vec3 n;float r;};
 vec3 gX,gY; // screen derivatives of the position, taken once so that branches below stay real branches
@@ -46,7 +52,13 @@ vec3 q=textureGrad(tN,vec3(uv,l),dx,dy).rgb;t=(q.xy*2.-1.)*w;o.r+=w*q.z;
 #endif
 }
 S3 tri(float l,vec3 p,vec3 n,float s){
-  vec3 w=pow(abs(n),vec3(5.));w/=w.x+w.y+w.z;w=max(w-.09,0.);w/=w.x+w.y+w.z;S3 o;o.c=vec3(0);o.r=0.;vec3 g=n;vec2 t;p*=s;vec3 X=gX*s,Y=gY*s;
+  
+#ifdef TINY
+vec3 w=pow(abs(n),vec3(9.));w/=w.x+w.y+w.z;w=max(w-.3,0.);
+#else
+vec3 w=pow(abs(n),vec3(5.));w/=w.x+w.y+w.z;w=max(w-.09,0.);
+#endif
+w/=w.x+w.y+w.z;S3 o;o.c=vec3(0);o.r=0.;vec3 g=n;vec2 t;p*=s;vec3 X=gX*s,Y=gY*s;
   if(w.x>0.){tap(l,vec2(p.z,-p.y),vec2(X.z,-X.y),vec2(Y.z,-Y.y),w.x,o,t);g.zy+=t;}
   if(w.y>0.){tap(l,p.xz,X.xz,Y.xz,w.y,o,t);g.xz+=t*vec2(1,-1);}
   if(w.z>0.){tap(l,vec2(p.x,-p.y),vec2(X.x,-X.y),vec2(Y.x,-Y.y),w.z,o,t);g.xy+=t;}
