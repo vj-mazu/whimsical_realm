@@ -600,6 +600,76 @@ def simha():
     return m
 
 
+def pulakeshi():
+    """Chalukya emperor of Badami: tall gold crown, bare chest with royal jewels, purple silk, the boar Varaha on the belt"""
+    m = Model('pulakeshi'); skin = '#a5683f'; A = lambda n, *a, **k: m.mat(n, *a, **k); PU, GO, CR = '#5a2496', '#e0a42c', '#f3e6c8'
+    rig(m, dict(hip=.56, neck=.94, sh=.878, shx=.178, ua=.162, fa=.156, out=.044, lx=.08, th=.238, sn=.226, hand=.057)); R, HC = .206, 1.14
+    sk = A('skin', skin, 'skin'); gold = A('gold', GO, 'gold'); eng = A('eng', GO, 'gold', extra=engraved); lea = A('leather', '#3c2620', 'leather'); ruby = A('ruby', '#e02a3c', 'gem', glow=.2); sap = A('sapph', '#7a4dff', 'gem', glow=.3); pearl = A('pearl', '#fff4e0', 'gem'); hair = A('hair', None, 'hair', extra=streaks, ao=.05); pur = A('purple', PU, 'silk', trim=(GO, 'gold', .1, .09), extra=buti(nu=5, nv=6))
+    with m.at(0, HC, .018, 0, 0, 0, R):
+        face(m, R, .17, dict(skin=skin, w=1.02, jp=2.4, cheek=.035, chin=.065, nose=.08, brow=.03)); H = ['#0f0c0d', '#251d1c', '#5e4a42', '#171212']; it = []
+        for az in (92, -92, 108, -108, 126, -126, 146, -146, 166, -166, 180): it.append(lock(az, 24, -78, .2, H, flare=.2, up=-.3, th=.62, lift=.09))
+        for s in (1, -1): it.append(lock(s * 82, 24, -44, .09, H, th=.7, lift=.05))
+        m.strands('hair', it, hair, voxel=.0046, tris=4600, weight=lambda p: [('head', 1)], solid=[cap('#141011', 1.045)], relax=3); st = []
+        for s in (1, -1):
+            for dy, w in ((0, .09), (-.05, .075)): st.append(([(s * .02, -.42 + dy, 1.0), (s * .2, -.47 + dy, .98), (s * .42, -.44 + dy, .88), (s * .55, -.36 + dy, .82), (s * .62, -.24 + dy, .8)], w, .7, H, lambda p: V((p.x * .3, 0, 1)).normalized(), dict(w0=.8, p=2.6)))
+        m.strands('stache', st, hair, voxel=.0034, tris=1300, weight=lambda p: [('head', 1)], relax=2)
+        with m.on('head'):  # kirita: the tall crown of the emperor
+            m.tube('kirita', [(0, .36, -.05, 1.08, 1.08), (0, .42, -.05, 1.13, 1.13), (0, .62, -.06, 1.13, 1.13), (0, .68, -.07, 1.04, 1.04), (0, .98, -.11, .94, .95), (0, 1.34, -.15, .78, .79), (0, 1.7, -.19, .58, .59), (0, 1.95, -.22, .37, .38), (0, 2.06, -.235, .16, .17)], eng, seg=44, sub=1)
+            ring = lambda y, z, r, th, mat: m.tube('kr', [(sin(a) * r, y, cos(a) * r + z, th, th) for a in [i / 60 * 2 * pi for i in range(61)]], mat, seg=9, up=(0, 1, 0), cap=False)
+            for y, z, r, th in ((.42, -.05, 1.13, .05), (.63, -.06, 1.12, .045), (1.0, -.112, .945, .05), (1.36, -.152, .78, .045), (1.72, -.192, .575, .04)): ring(y, z, r, th, gold)
+            for y, z, r, n, q in ((.525, -.055, 1.16, 22, .05), (1.18, -.132, .88, 18, .055), (1.54, -.172, .7, 14, .05)): bead_ring(m, (0, y, z), r, n, q, pearl if y < .6 else sap)
+            for a, w in ((0, 1.35), (62, .85), (-62, .85), (124, .75), (-124, .75), (180, .85)):
+                t = rad(a)
+                with m.at(sin(t) * 1.1, .84, cos(t) * 1.1 - .07, -.12 * cos(t), t, .12 * sin(t), w): m.armor('leaf', [(0, .52), (.1, .3), (.2, .12), (.21, -.06), (.12, -.2), (0, -.25), (-.12, -.2), (-.21, -.06), (-.2, .12), (-.1, .3)], .06, gold, eng, w=.2, dome=.9); m.gem('lg', (0, .0, .1), (.07, .1, .05), ruby if a % 124 == 0 else sap)
+            m.ell('kalasha', (0, 2.1, -.24), (.15, .11, .15), gold, seg=20, ring=14); m.ell('bud', (0, 2.23, -.25), (.08, .12, .08), ruby, seg=14, ring=10)
+            for s in (1, -1): m.tube('makara', [(s * 1.08, -.44 + cos(a) * .13, sin(a) * .13 - .02, .045, .045) for a in [i / 20 * 2 * pi for i in range(21)]], gold, seg=9, up=(1, 0, 0), cap=False); m.gem('mg', (s * 1.1, -.62, -.02), (.05, .08, .05), ruby)
+    with m.on(bodyW(m)):
+        m.tube('torso', [(0, .535, 0, .13, .102), (0, .59, 0, .122, .095), (0, .66, 0, .124, .094), (0, .745, 0, .152, .106), (0, .815, 0, .17, .109), (0, .868, -.002, .146, .096), (0, .91, -.004, .086, .072)], sk, seg=36, sub=1, shape=lambda t, v: 1 + .022 * smooth(.35, .6, v) * smooth(.95, .8, v) * (cos(t * 2) + .4 * abs(cos(t))) - .01 * cos(t * 4))
+        for s in (1, -1):
+            with m.at(s * .062, .812, .084, -.1, s * .4): m.ell('pec', (0, 0, 0), (.074, .048, .02), sk, seg=20, ring=14)
+            for y in (.72, .675, .635): m.ell('ab', (s * .027, y, .084), (.031, .024, .011), sk, seg=14, ring=10)
+            m.ell('trap', (s * .09, .89, -.012), (.09, .038, .058), sk, seg=22, ring=14)
+        m.tube('neck', [(0, .885, -.002, .064, .06), (0, .955, 0, .059, .056), (0, 1.02, 0, .06, .056)], sk, seg=20)
+        m.tube('kanthi', [(0, .868, .004, .134, .1), (0, .874, .004, .141, .106), (0, .905, .002, .114, .092), (0, .935, 0, .078, .07), (0, .94, 0, .072, .064)], eng, seg=38); bead_ring(m, (0, .872, .006), .141, 34, .0088, pearl, .77, dip=.012)
+        for i in range(9): a = rad(-64 + i * 16); m.gem('kg', (sin(a) * .128, .893, cos(a) * .099 + .006), (.009, .012, .007), ruby if i % 2 else sap)
+        bead_ring(m, (0, .872, .018), .125, 40, .0105, gold, .84, dip=.115); bead_ring(m, (0, .872, .022), .135, 48, .009, pearl, .82, dip=.185)
+        with m.at(0, .752, .122, -.12): m.armor('pendant', [(0, .04), (.03, .018), (.034, -.012), (0, -.046), (-.034, -.012), (-.03, .018)], .014, gold, eng, w=.24, dome=.8); m.gem('pdg', (0, 0, .02), (.014, .018, .01), ruby)
+        m.sheet('thread', cross((.115, .915), (-.115, .6), .012, .19, .092, .11, 1, .012), 3, 26, .005, A('thread', CR, 'silk')); m.sheet('thread2', cross((.115, .915), (-.115, .6), .012, .19, .092, .11, -1, .012), 3, 26, .005, m.mats['thread'])
+        m.tube('belt', [(0, .548, 0, .135, .107), (0, .555, 0, .144, .115), (0, .618, 0, .137, .108), (0, .626, 0, .127, .1)], eng, seg=40)
+        for y, r in ((.556, .147), (.616, .14)): m.tube('bline', [(sin(t) * r, y, cos(t) * r * .8, .0065, .0065) for t in [i / 44 * 2 * pi for i in range(45)]], gold, seg=8, up=(0, 1, 0), cap=False)
+        bead_ring(m, (0, .586, 0), .143, 26, .008, ruby, .8)
+        with m.at(0, .588, .122):  # Varaha, the boar of the Chalukyas
+            m.armor('disc', [(cos(t) * .054, sin(t) * .05) for t in [i / 22 * 2 * pi for i in range(22)]], .018, pur, gold, w=.2, dome=.6); m.ell('bface', (0, .004, .024), (.026, .03, .016), gold, seg=20, ring=14); m.ell('snout', (0, -.012, .04), (.014, .012, .014), gold, seg=16, ring=12)
+            for s in (1, -1): m.ell('bear', (s * .025, .032, .02), (.008, .014, .006), gold, seg=10, ring=8); m.gem('beye', (s * .011, .012, .038), (.004, .004, .003), ruby); m.tube('tusk', [(s * .012, -.016, .042, .004, .004), (s * .022, -.016, .046, .0036, .0036), (s * .027, -.002, .046, .001, .001)], pearl, seg=8)
+    r0 = (.138, .11); dh = A('dhoti', PU, 'silk', trim=(GO, 'gold', .05, .13), extra=buti(nu=4, nv=5), ao=.09)
+    for n, a0, a1, fo in (('dhL', 12, 104, 'L'), ('dhB', 96, 184, None), ('dhC', -184, -96, None), ('dhR', -104, -12, 'R')): drape(m, n, 'hips', a0, a1, .59, (.143, .114), .27, .085, dh, .2, fo, fd=.011, nf=4, point=.12)
+    drape(m, 'patk', 'hips', -21, 21, .575, (.143, .115), .36, .05, A('patk', '#c2571a', 'silk', trim=(GO, 'gold', .1, .09), extra=buti(nu=3, nv=9)), .22, 'front', point=.2, nf=2, fd=.005, nv=14)
+    for s, n in ((1, 'L'), (-1, 'R')): tassel(m, f'tas{n}', 'hips', [(s * .075, .56 - i * .05, .108 + i * .008) for i in range(5)], .0055, gold, ruby, A('tsl', '#c2571a', 'silk'))
+    for s, n in ((1, 'L'), (-1, 'R')):
+        with m.on(armW(m, n)):
+            limb(m, 'arm', armP, s, [(-.07, .05, .055), (.06, .066, .066), (.24, .064, .064), (.42, .052, .052), (.52, .046, .047), (.62, .051, .051), (.8, .043, .043), (1.03, .033, .034)], sk, seg=24, sub=1)
+            for a, b, q in ((.25, .36, .069), (.72, .94, .0525)): limb(m, 'key', armP, s, [(a, q - .008, q - .008), (a + .008, q, q), (b - .008, q - (.006 if a > .5 else 0), q - (.006 if a > .5 else 0)), (b, q - .014, q - .014)], eng, seg=28)
+        with m.on('arm' + n):
+            for a, r in ((.25, .068), (.36, .066)): bangles(m, s, (a,), r, gold, .006)
+        with m.on('fore' + n): bangles(m, s, (.71, .95), .05, gold, .006)
+        p = armP(m, s, .3)
+        with m.on('arm' + n), m.at(p[0] + s * .07, p[1] + .012, .0, 0, s * pi / 2): m.armor('kleaf', [(0, .06), (.024, .02), (.03, -.012), (0, -.034), (-.03, -.012), (-.024, .02)], .013, gold, eng, w=.2, dome=.9); m.gem('kgem', (0, 0, .018), (.011, .016, .009), ruby)
+        with m.on(lambda p, n=n: [('arm' + n, .55), ('chest', .45)]): m.ell('delt', (s * .162, .872, 0), (.066, .05, .062), sk, seg=26, ring=18)
+        hand(m, s, .052, skin)
+    shw = A('shawl', '#c2571a', 'silk', trim=(GO, 'gold', .1, .06, 'lrb'), ao=.08)
+    for s in (1, -1): ribbon(m, 'shw' + str(s), 'chest', [(s * (.08 + i * .03), .905 - i * .068, -.1 - i * .035) for i in range(9)], .125, shw, stiff=.05, grav=1.7)
+    with m.on('chest'): m.sheet('shawlb', lambda u, v: (lerp(-.125, .125, u), .915 - .05 * v - .035 * sin(u * pi), -.1 - .012 * sin(u * pi)), 18, 3, .01, shw)
+    for s, n in ((1, 'L'), (-1, 'R')):
+        with m.on(legW(m, n)):
+            limb(m, 'trs', legP, s, [(-.13, .064, .086), (0, .08, .09), (.18, .086, .09), (.36, .085, .087), (.5, .074, .076), (.6, .06, .062), (.64, .05, .052)], A('trs', CR, 'silk', extra=stripes(20, '#d9b75c', .1)), seg=36, sub=1, shape=gather(7, .06, s)); limb(m, 'calf', legP, s, [(.54, .046, .048), (.68, .049, .053), (.85, .038, .042), (1.04, .033, .039)], sk, seg=22, sub=1)
+            limb(m, 'tie', legP, s, [(.615, .056, .058), (.622, .06, .062), (.65, .057, .059), (.657, .05, .052)], gold, seg=24); limb(m, 'ank', legP, s, [(.86, .042, .046), (.867, .048, .052), (.96, .043, .05), (.967, .037, .044)], eng, seg=24)
+        def paduka(x, y, w, L):
+            for q in (1, -1): m.tube('thong', [(*p, .012, .008) for p in catmull([(x + q * w * .98, y * .3, L * .16), (x + q * w * .74, y * .78 + .006, L * .34), (x + q * .004, y * .64 + .006, L * .64)], 10)], gold, seg=8, up=(0, 1, 0))
+            m.gem('pg', (x, y * .8 + .01, L * .6), (.014, .012, .014), ruby)
+        boot(m, s, .049, .118, sk, A('sole', '#5a2b1a', 'leather'), sole_h=.02, sandal=paduka)
+    return m
+
+
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]; mk = globals()[a[0]]; mo = mk()
     if len(a) > 2 and a[1] == 'preview': mo.preview(a[2], [(0, .8, 4.2, .74, 80), (40, .85, 4.2, .74, 80), (180, .8, 4.2, .74, 80), (12, 1.05, 2.0, 1.0, 85)], (420, 560), 8); print('TRIS', sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in mo.parts))

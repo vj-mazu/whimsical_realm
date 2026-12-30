@@ -54,7 +54,7 @@ for (let t = 0; t < 20000 && !m.over; t += 25) {       // 25 ms steps
 
 | You call | When |
 |---|---|
-| `m.add({ name, hero, wep, team, bot })` | A fighter joins |
+| `m.add({ name, hero, wep, team, bot, up })` | A fighter joins. `up`: upgrade levels `[weapon, armour, power]` |
 | `m.state(p, {...})` | A fighter moved, about 20 times a second |
 | `m.act(p, { m, y })` | A fighter tries a move: `l0 l1 l2` combo, `h` heavy, `a` jump attack, `kick`, `kick2` spin kick, `fly`, `dodge`, `skill` (throw or shoot), `burst` (special power, needs 100 energy) |
 | `m.aim(p, { y, u, far })` | At the moment a `skill`, a `burst` with a shot, or a bow lets go: `y` direction, `u` up or down in radians |
@@ -66,6 +66,12 @@ for (let t = 0; t < 20000 && !m.over; t += 25) {       // 25 ms steps
 
 **Things that fly:** `Match` flies arrows, spears, axes and rings itself and tests what they hit. It tells you with a `shot` message; `flight(shot, seconds)` in `combat.js` gives the place to draw.
 
+**Upgrades:** `src/core/upgrades.js` holds prices, gains and coins. `makeProgress(store)` keeps the player's coins and levels; `store` needs only `get(key)` and `set(key, text)`, so an app can give its own. `levels(hero, wep)` gives the `up` list for `Match` and the server. The levels are saved on each player's device and the server only limits them to 0..5, so a cheater could claim level 5 online.
+
+**Breath:** `breathe(lung, mode, speed, dt)` in `src/core/breath.js` uses up and refills breath; `pace` says how fast a tired fighter still is. `Match` counts it from the speed each player reports and takes health in deep water; `src/walk.js` runs the same function for the bar on the screen.
+
+**Gyro:** `makeGyro(flip)` in `src/core/gyro.js` turns sensor numbers into the two angles for `walk.look`. `flip` is true for iPhones, which count gravity the other way round. `tilt()` in `src/web/input.js` connects it to the browser; a native app calls it with its own sensor.
+
 **Bots:** `makeBrain(map, body, skill)` returns a function that says what the bot wants to do. It needs a moving body and a sight check: see `src/body.js` for the body and `bot()` in `src/fight.js` for the use.
 
 ## 4. Use the online server, or write another client
@@ -76,22 +82,22 @@ Any program that can open a WebSocket can play. Connect to `ws://<address>:8080/
 
 | Send | Meaning |
 |---|---|
-| `{"t":"hello","name":"Asha","hero":"kai","wep":"katana","map":"badami","room":"NEW","wait":true,"v":2}` | Open a room. Put a code instead of `NEW` to join one. `wait`: everybody meets in the waiting room first. `v`: `VERSION` from `src/core/version.js` |
+| `{"t":"hello","name":"Asha","hero":"kai","wep":"katana","map":"badami","room":"NEW","wait":true,"up":[2,1,0],"v":3}` | Open a room. Put a code instead of `NEW` to join one. `wait`: everybody meets in the waiting room first. `up`: upgrade levels 0 to 5 as `[weapon, armour, power]`, may be left out. `v`: `VERSION` from `src/core/version.js` |
 | `{"t":"rooms"}` | Instead of `hello`: the list of open rooms |
 | `{"t":"st","e":1,"p":[x,y,z],"y":angle,"v":[vx,vz],"l":look,"m":"ground","f":0}` | My position. `e` is the newest number the server gave me. `m`: `ground air swim climb`. `f`: 1 block + 2 crouch |
 | `{"t":"act","m":"l0","y":angle}` | My move |
 | `{"t":"aim","y":angle,"u":up,"far":[...]}` | Where the throw or arrow goes, sent when it leaves the hand |
 | `{"t":"start"}` | The host starts the fight |
-| `{"t":"gear","hero":"agni","wep":"axe"}` | Change character or weapon |
+| `{"t":"gear","hero":"agni","wep":"axe","up":[0,1,3]}` | Change character, weapon or upgrade levels |
 | `{"t":"team"}`, `{"t":"bot",...}`, `{"t":"unbot","id":3}` | Change team; the host adds or removes a bot |
 | `{"t":"ping","c":time,"r":delay}` | Measure the delay; the answer is `pong` |
 
 | Receive | Meaning |
 |---|---|
 | `hi` | You are in: your id, room code, score, everybody in the room |
-| `s` | 20 times a second, for each fighter: `[id, x, y, z, angle, vx, vz, mode, block+crouch, health, look, e, energy]` |
+| `s` | 20 times a second, for each fighter: `[id, x, y, z, angle, vx, vz, mode, block+crouch, health, look, e, energy, breath]` |
 | `in out spawn fix team gear host` | Somebody came, left, started again, was moved back, changed; you are the host now |
-| `act hit die end begin` | A move, a blow (`par`: it was parried), a knock-out, the end and the start of a round |
+| `act hit die end begin` | A move, a blow (`par`: it was parried), a knock-out (`water`: drowned; `a` equals `b` when nobody else did it), the end and the start of a round |
 | `shot` | Something was thrown: `id`, who `a`, kind `k`, start `p`, speed `v`, drop `g`, `back`, `life` |
 | `pot` | Somebody took health pot number `i`; it comes `back` after so many seconds |
 | `no` | Refused. `why`: `room` (no such code), `full`, `busy`, `old` (game and server are different versions), or `map:<name>` (load that map, then join again) |
@@ -105,7 +111,7 @@ The server does not run bots. The player who added a bot moves it and sends `st`
 1. **Rules:** add an entry to `WEAPONS` in `src/core/combat.js`. Copy the nearest weapon and change the numbers.
    - `hold` is one of `twin sword shield mace spear fist bow`.
    - The first word in each `M('...')` is a pose from `src/core/anim.js`.
-   - `parts` names the model for each hand: `{ R: 'talwar' }`.
+   - `parts` names the model for each hand: `{ R: 'talwar' }`. `S` is the shield arm and `B` the back (a quiver). A bow can have its own arrow: `arrow: 'firearrow'`.
    - `skill` is what the throw key does: `T('spear', damage, seconds to wait)`. The kinds that can fly are in `SHOTS`. `far: true` tells the bots to keep a distance.
 2. **Model:** the tip points to `+y`, the blade is wide along `x`, and the zero point is in the middle of the grip. Each part hangs on a bone with its own name. `tools/blender/weapons.py` shows how, and exports in the right form.
 3. **Files:** `public/models/<file>.glb` with `<file>_c.webp`, `_n.webp` and `_m.webp`. One file can hold many weapons.
@@ -142,13 +148,14 @@ The home page reads the name, the Kannada name and the short line from `ARENAS`.
 This is the hardest part to add.
 
 - **Files:** `hero_<key>.glb`, `hero_<key>_c/_n/_m.webp`, `face_<key>.webp`, and `hero_<key>_lod.bin` from `tools/lod.mjs`. Start from a character in `tools/blender/heroes.py`.
+- **Size:** the figures are drawn with short bodies. `node tools/human.mjs <key>` gives them the height and proportions of a grown person; add a line to `BODY` there. Run it before `tools/lod.mjs`.
 - **Meshes:** one body and one face (with `Face` in its name) on the same skeleton.
 - **Bones:** `root hips spine chest neck head`, and `arm fore hand wep thigh shin foot`, each with `L` and `R` at the end. Loose cloth and hair bones are extra.
 - **Rules:** one entry in `HERO` in `src/core/heroes.js`: name, health, speed, own weapon and the special power (`burst`).
-- **Look:** one entry in `LOOK` and `AURA` in `src/hero.js`; an icon with the same key in `src/web/icons.js`; and, for a new kind of power, a picture in `SHOW` in `src/powers.js`.
+- **Look:** one entry in `LOOK` and `AURA` in `src/hero.js`; an icon with the same key in `src/web/icons.js`; for a new kind of power a picture in `SHOW` in `src/powers.js`; and the height of the name tag in `TALL` in `src/fight.js`.
 - **Tools:** the face in `tools/face-paint.mjs` and the lists in `tools/lod.mjs` and `tools/portraits.mjs`.
 
-Meera, Rudra and Simha were added this way; copy one of them.
+Meera, Rudra, Simha and Pulakeshi were added this way; copy one of them.
 
 ## 7. Use the models and sounds in another engine
 
@@ -179,7 +186,7 @@ These are plugs. Write a file with the same functions and change one import in `
 | Screen text | `src/web/hud.js` | Return the same functions as `makeHud`: `gear press no enter leave aim help walk fight powers tag pop note kill say hush combo hurt score bar table tables board` |
 | Pages: home, room, pause, results | `src/web/ui.js` | Call `fight.begin()`, `fight.ready()`, `fight.quit()`, `heroes.pick()` and `heroes.arm()`, and listen with `fight.events` and `fight.ended` |
 | Which key does what | `src/web/keys.js` | One line for each action |
-| Settings and address | `src/platform.js` | Export the same names: `option has store serverUrl joinLink openMap remember copyText idle newAudio gpuName weakGpu touch phone inApp onServerPc cleanServer` |
+| Settings and address | `src/platform.js` | Export the same names: `option has store serverUrl joinLink openMap remember copyText idle newAudio gpuName weakGpu touch phone ios inApp onServerPc cleanServer` |
 
 A game controller, for example, needs only this:
 
@@ -227,7 +234,7 @@ A new map gets most of this by itself when it uses `farther`, `cells` and `Build
 
 - [ ] It keeps the names and values in the tables above.
 - [ ] `node tools/portable-test.mjs` says "all good".
-- [ ] The test for that part passes: `npm test` for rules and server, `nav-test` for maps, `sound-test` for sounds, `touch-test` for controls and screen, `online-test` for online play. [README.md](README.md) shows how to run them.
+- [ ] The test for that part passes: `npm test` for rules and server, `nav-test` and `bot-test` for maps, `sound-test` for sounds, `touch-test` for controls and screen, `online-test` for online play. [README.md](README.md) shows how to run them.
 
 When you ask Claude to build a part, a prompt like this is enough:
 

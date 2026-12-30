@@ -17,7 +17,7 @@ import { makeHeroes } from './hero.js';
 import { makeFight } from './fight.js';
 import { makeSound } from './sound.js';
 import { option, has, idle, store, phone, gpuName, reload } from './platform.js'; import { makeShow } from './show.js';
-import { makeHud } from './web/hud.js';
+import { makeHud } from './web/hud.js'; import { makeProgress } from './core/upgrades.js';
 import { makeInput, unlock } from './web/input.js';
 import { lodUpdate, split, slim, fade, rest } from './lod.js';
 
@@ -57,7 +57,7 @@ async function init() {
   await step('Warming up', 92); const post = makePost(renderer, scene, camera); setView(option('view') || 'overview', true);
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   const snd = makeSound(camera), bells = st.bells ?? null, fx = makeFx(scene), heroes = makeHeroes({ scene, renderer, camera, fx, target: post.target, snd }); if (bells) bells.snd = snd; snd.setFires(st.fires);
-  const updates = st.updates, view = makeHud({ unlock }), walk = makeWalk({ view, scene, camera, controls, canvas: renderer.domElement, heroes, fx, snd, bells }), fight = makeFight({ walk, heroes, fx, snd, scene, camera, map: NAME, view }), input = makeInput({ canvas: renderer.domElement, walk, snd, view }), show = makeShow({ heroes, walk, camera, fx }), clock = new THREE.Timer(); await Promise.all([post.compile(), heroes.first()]); const ui = setupUI({ input, heroes, walk, snd, fight, map: NAME, day, LABELS, setView, camera, view, show });
+  const updates = st.updates, view = makeHud({ unlock }), progress = makeProgress(store), walk = makeWalk({ view, scene, camera, controls, canvas: renderer.domElement, heroes, fx, snd, bells }), fight = makeFight({ walk, heroes, fx, snd, scene, camera, map: NAME, view, progress }), input = makeInput({ canvas: renderer.domElement, walk, snd, view }), show = makeShow({ heroes, walk, camera, fx }), clock = new THREE.Timer(); await Promise.all([post.compile(), heroes.first()]); const ui = setupUI({ input, heroes, walk, snd, fight, map: NAME, day, LABELS, setView, camera, view, show, progress });
   if (option('time')) day.set(option('time'), true); let last = 0; const pace = makePace(post);
   const calm = () => ui.frozen ? 8 : +(store.get('fps') ?? (phone || tiny ? 30 : 0)); let due = 0; // pictures a second, 0: as many as the screen shows. This is what keeps a phone cool
   const frame = now => {
@@ -71,6 +71,6 @@ async function init() {
   };
   renderer.setAnimationLoop(frame); addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(sharp()); renderer.setSize(innerWidth, innerHeight); post.setSize(); });
   await step('Ready', 100); clearInterval(window.tipTimer); ui.ready(); document.getElementById('load').classList.add('off'); setTimeout(() => idle(() => walk.warm()), 900); // so that a fight starts at once
-  window.MAPGAME = { frame, ui, show, heroes, fight, snd, bells, fx, walk, post, day, Raycaster: THREE.Raycaster, scene, camera, controls, renderer, setView, POINTS, ground, gpu: gpuName, ready: true };
+  window.MAPGAME = { frame, ui, input, progress, show, heroes, fight, snd, bells, fx, walk, post, day, Raycaster: THREE.Raycaster, scene, camera, controls, renderer, setView, POINTS, ground, gpu: gpuName, ready: true };
 }
 init().catch(e => { console.error(e); msg.textContent = 'Could not load the map: ' + e.message; });

@@ -316,13 +316,46 @@ def rock(m, M, X):
     m.bone('stone', None, (X, 0, 0)); st = m.mat('boulder', '#8b7f74', 'stone', extra=lambda s, g: setattr(s, 'gl', g.ss(.05, .015, g.cracks(g.pos, 7.)[0]) * .9))
     with m.on('stone'): m.ell('rock', (X, 0, 0), (.2, .18, .19), st, seg=22, ring=16, f=lambda x, y, z: (x * (1 + .16 * sin(y * 5 + z * 3)), y * (1 + .14 * sin(z * 6 + 1)), z * (1 + .15 * sin(x * 5 + y * 4))))
 
+def warbow(m, M, X):  # gilded war bow of the emperor's archers; the arrow flies towards -x
+    m.bone('warbow', None, (X, 0, 0)); g, cu = M['gold'], M['cut']; hot = m.mat('fireopal', '#ff6a1c', 'gem', extra=lambda s, q: setattr(s, 'gl', .75))
+    with m.on('warbow'):
+        C = catmull([(.02, 0, 0), (-.004, .09, 0), (.004, .2, 0), (.06, .36, 0), (.142, .5, 0), (.176, .6, 0), (.15, .69, 0), (.095, .74, 0)], 48)
+        for sg in (1, -1):
+            P = [(X + p.x, p.y * sg, 0) for p in C]; W = lambda t: lerp(.019, .0085, t); m.tube('limb', [(*p, W(i / 48) * .8, W(i / 48) * 1.3) for i, p in enumerate(P)], M['red'], seg=16, up=(0, 0, 1))
+            m.tube('spine', [(P[i][0] - W(i / 48) * .7, P[i][1], 0, .0055, W(i / 48) * .7) for i in range(6, 47)], g, seg=10, up=(0, 0, 1))
+            for i in (8, 11, 17, 24, 31, 38): m.tube('band', [(*P[i], W(i / 48) * 1.02, W(i / 48) * 1.52), (*P[i + 1], W(i / 48) * 1.02, W(i / 48) * 1.52)], cu if i in (8, 11) else g, seg=16, up=(0, 0, 1))
+            for z in (1, -1): m.gem('go', (P[14][0], P[14][1], z * .018), (.0095, .017, .007), hot)
+            m.ell('tip', P[48], (.014, .02, .014), g, seg=14, ring=10); m.tube('nock', [(P[46][0], P[46][1], -.014, .004, .004), (P[46][0], P[46][1], .014, .004, .004)], hot, seg=8, up=(0, 1, 0))
+            # a flame of brass on the outer side of each limb
+            for k, (i, L) in enumerate(((20, .055), (24, .045), (28, .034))): m.tube('flame', [(P[i][0] - .012, P[i][1], 0, .011, .0045), (P[i][0] - .012 - L * .5, P[i][1] + sg * L * .35, 0, .0085, .004), (P[i][0] - .012 - L * .62, P[i][1] + sg * L * 1.05, 0, .001, .001)], g, seg=8, up=(0, 0, 1))
+        lathe(m, 'grip', X, [(-.066, .0175), (-.06, .023), (0, .0205), (.06, .023), (.066, .0175)], M['wood'], 20, 1.15, x=.018)
+        for y in (-.07, .07): lathe(m, 'ringg', X, [(y - .009, .018), (y - .004, .027), (y + .004, .027), (y + .009, .018)], g, 20, x=.012)
+def firearrow(m, M, X):
+    m.bone('firearrow', None, (X, 0, 0)); g = M['gold']; hot = m.mat('ember', '#ff7a1e', 'gem', extra=lambda s, q: setattr(s, 'gl', 1.)); fl = m.mat('vane', '#ff9a2a', 'cloth')
+    with m.on('firearrow'):
+        lathe(m, 'shaft', X, [(-.38, .0056), (.36, .0056)], M['wood'], 10); slab(m, 'head', X, lambda t: 0, lambda t: lerp(.024, .002, ((t - .3) / .7) ** .8) if t > .3 else lerp(.006, .024, t / .3), lambda t: lerp(.006, .001, t), M['bright'], 16, .36, .49, 2.); lathe(m, 'b', X, [(.34, .006), (.35, .0105), (.37, .0105), (.38, .006)], g, 12)
+        lathe(m, 'wrap', X, [(.24, .006), (.255, .016), (.285, .02), (.315, .016), (.338, .006)], hot, 14, shape=lambda t, v: 1 + .14 * sin(t * 3 + v * 30)); lathe(m, 'n', X, [(-.405, .004), (-.4, .008), (-.38, .008), (-.375, .0056)], g, 12)
+        for i in range(3): a = i / 3 * 2 * pi; c, q = cos(a), sin(a); m.sheet('vane', lambda u, v: (X + c * (.004 + .032 * v * min(1, u * 5) * (1 - .35 * u)), -.37 + .16 * u - .025 * v, q * (.004 + .032 * v * min(1, u * 5) * (1 - .35 * u))), 6, 2, .0018, fl, bevel=False)
+def quiver(m, M, X):  # worn on the back, full of arrows; +y is the open end
+    m.bone('quiver', None, (X, 0, 0)); g, cu = M['gold'], M['cut']; fl = m.mat('vane', '#ff9a2a', 'cloth'); hot = m.mat('fireopal', '#ff6a1c', 'gem', extra=lambda s, q: setattr(s, 'gl', .75))
+    with m.on('quiver'):
+        lathe(m, 'case', X, [(-.27, .03), (-.262, .042), (-.1, .05), (.1, .058), (.17, .061), (.172, .054), (.12, .05), (.115, .0)], M['red'], 30, .8)
+        for y, r in ((-.255, .046), (-.16, .0505), (.05, .0585), (.16, .064)): lathe(m, 'hoop', X, [(y - .012, r - .004), (y - .008, r + .002), (y + .008, r + .003), (y + .012, r - .003)], cu, 30, .8)
+        lathe(m, 'foot', X, [(-.31, .004), (-.3, .014), (-.285, .012), (-.272, .034)], g, 20, .8); petals(m, X, -.055, -.047, .034, g, hot, n=8)
+        for y in (-.055,): petals(m, X, y, .047, .034, g, hot, n=8)
+        for i, (x, z) in enumerate(((0, 0), (.028, .008), (-.028, .01), (.012, -.022), (-.014, -.024), (.012, .026), (-.034, -.012), (.036, -.014))):
+            t = .27 + .035 * sin(i * 2.3); m.tube('sh', [(X + x * .8, .1, z * .8, .005, .005), (X + x * 1.35, t, z * 1.35, .005, .005)], M['wood'], seg=8); m.ell('nk', (X + x * 1.35, t + .004, z * 1.35), (.0075, .008, .0075), g, seg=8, ring=6)
+            for k in range(3): a = k / 3 * 2 * pi + i; c, q = cos(a), sin(a); m.sheet('v', lambda u, v: (X + x * 1.3 + c * (.004 + .024 * v * min(1, (1 - u) * 5)), t - .1 + .09 * u + .012 * v, z * 1.3 + q * (.004 + .024 * v * min(1, (1 - u) * 5))), 4, 1, .0018, fl, bevel=False)
+
 def signature():
     m = Model('weapons'); katana(m, Pic('katana.png'), 0); a = Pic('axe.png'); axe(m, a, 2); shield(m, a, 4); b = Pic('blades.png', holes=((337, 652), (1000, 555))); dagger(m, b, 6); cutlass(m, b, 8); return m
 def forge():
     m = Model('forge'); M = smith(m); talwar(m, M, 0); gada(m, M, 2); trishul(m, M, 4); katar(m, M, 6); return m
 def armory():
     m = Model('armory'); M = smith(m); khanda(m, M, 0); parashu(m, M, 2); bhala(m, M, 4); dhanush(m, M, 6); chakram(m, M, 8); arrow(m, M, 10); knife(m, M, 12); rock(m, M, 14); return m
-VIEW = dict(armory=[(0, .38, 1.35), (2, .17, 1.2), (4, .1, 2.2), (6, 0, 1.55), (8, 0, .5), (10, 0, 1.), (12, .05, .45), (14, 0, .6)], signature=[(0, .33, 1.35), (2, .12, 1.35), (4, 0, 1.0), (6, .15, .75), (8, .15, .75)], forge=[(0, .37, 1.25), (2, .22, 1.35), (4, .15, 1.95), (6, .1, .68)])
+def archery():
+    m = Model('archery'); M = smith(m); warbow(m, M, 0); firearrow(m, M, 2); quiver(m, M, 4); return m
+VIEW = dict(archery=[(0, 0, 1.65), (2, .05, 1.05), (4, 0, .75)], armory=[(0, .38, 1.35), (2, .17, 1.2), (4, .1, 2.2), (6, 0, 1.55), (8, 0, .5), (10, 0, 1.), (12, .05, .45), (14, 0, .6)], signature=[(0, .33, 1.35), (2, .12, 1.35), (4, 0, 1.0), (6, .15, .75), (8, .15, .75)], forge=[(0, .37, 1.25), (2, .22, 1.35), (4, .15, 1.95), (6, .1, .68)])
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]; mo = globals()[a[0]](); print('TRIS', {b: sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in mo.parts if o.vertex_groups and o.vertex_groups[0].name == b) for b in mo.order})
     if len(a) > 2 and a[1] == 'preview':

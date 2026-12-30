@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { store, newAudio } from './platform.js';
 import { riverD, SOUND } from './layout.js';
 import { uNight } from './materials.js';
-const SETS = { kai: 3, agni: 3, vajra: 3, slam: 3, stone: 4, grass: 4, plate: 4, wade: 3, stroke: 4, cut: 3, punch: 3, crush: 3, clash: 3, whoosh: 3 }, ONE = ['land', 'splash', 'out', 'draw_kai', 'draw_agni', 'draw_vajra', 'bell_big', 'bell_small', 'ko', 'gong', 'win'], LOOPS = ['river', 'stream', 'birds', 'wind', 'fire'];
+const SETS = { kai: 3, agni: 3, vajra: 3, slam: 3, stone: 4, grass: 4, plate: 4, wade: 3, stroke: 4, cut: 3, punch: 3, crush: 3, clash: 3, whoosh: 3, breath: 3 }, ONE = ['land', 'splash', 'out', 'draw_kai', 'draw_agni', 'draw_vajra', 'bell_big', 'bell_small', 'ko', 'gong', 'win'], LOOPS = ['river', 'stream', 'birds', 'wind', 'fire'];
 const FALLS = SOUND.falls, WHEEL = SOUND.wheel, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 export function makeSound(camera) {
   const buf = {}, last = {}, loops = {}, f = new THREE.Vector3(), base = import.meta.env.BASE_URL + 'sounds/', log = []; let ctx, master, at = {}, muted = store.get('muted') === '1', vol0 = +(store.get('vol') ?? .8), fire = [], playing = false, t = 0;

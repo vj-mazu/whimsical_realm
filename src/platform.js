@@ -14,6 +14,8 @@ export const onServerPc = web && !inApp && /^(localhost|127\.|\[::1\])/.test(loc
 export const touch = web && (has('touch') || matchMedia('(pointer:coarse)').matches);
 /** a phone or tablet: a finger is the main way to point (a laptop with a touch screen says no). Not asked from the graphics chip: inside an app its name is often hidden */
 export const phone = web && (touch || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+/** iPhone or iPad: gravity is reported the other way round there */
+export const ios = web && (/iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 /** '192.168.1.8', '192.168.1.8:8080', 'https://name.example' -> page address of the server, or null */
 export function cleanServer(s) { s = String(s ?? '').trim(); if (!s) return null; const plain = !/^[a-z]+:\/\//i.test(s); try { const u = new URL(plain ? 'http://' + s : s.replace(/^ws/i, 'http')); if (!/^https?:$/.test(u.protocol) || !u.hostname) return null; if (plain && !u.port) u.port = 8080; return u.origin; } catch { return null; } }
 const home = () => inApp ? cleanServer(option('server') ?? store.get('server')) : web ? location.origin : cleanServer(env.SERVER);

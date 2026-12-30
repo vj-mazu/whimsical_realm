@@ -2,14 +2,14 @@
 import { touch, store } from '../platform.js';
 import { ICON } from './icons.js'; import { keyShort, keyWord, onkeys } from './keys.js'; import { WEAPONS } from '../core/combat.js';
 export function makeHud({ unlock }) {
-  const $ = id => document.getElementById(id), root = $('fight'), tags = $('tags'), feed = $('feed'), big = $('big'), comboEl = $('combo'), board = $('board'), bars = { me: $('hpme'), foe: $('hpfoe') }, hud = $('hud'), aim = $('aim'), tip = $('tip'), mine = $('mine'), acts = $('acts'), helpb = $('helpb'), body = document.body.classList; let shown = 0, sayT, onHelp = () => { }, last = '';
+  const $ = id => document.getElementById(id), root = $('fight'), tags = $('tags'), feed = $('feed'), big = $('big'), comboEl = $('combo'), board = $('board'), bars = { me: $('hpme'), foe: $('hpfoe') }, hud = $('hud'), aim = $('aim'), tip = $('tip'), mine = $('mine'), acts = $('acts'), lungs = $('breath'), helpb = $('helpb'), body = document.body.classList; let shown = 0, sayT, onHelp = () => { }, last = '', airNow = '';
   /** x, y: -1..1 across the picture, up is positive */
   const put = (e, x, y, off = 0) => e.style.transform = `translate(-50%,-100%) translate(${(x * .5 + .5) * innerWidth + off}px,${(-y * .5 + .5) * innerHeight}px)`, el = (n, t) => { const e = document.createElement(n); if (t !== undefined) e.textContent = t; return e; }, line = e => { feed.prepend(e); setTimeout(() => e.remove(), 5000); while (feed.children.length > 4) feed.lastChild.remove(); };
   // ---- the fighting keys, always in sight
-  const NAMES = { light: 'Strike', heavy: 'Heavy', block: 'Block', kick: 'Kick', dodge: 'Dodge', skill: 'Throw', burst: 'Power' }, shot = () => WEAPONS[gear.wep].skill.shot.k, gear = { hero: 'kai', wep: 'blades' };
+  const NAMES = { run: 'Sprint', light: 'Strike', heavy: 'Heavy', block: 'Block', kick: 'Kick', dodge: 'Dodge', skill: 'Throw', burst: 'Power' }, shot = () => WEAPONS[gear.wep].skill.shot.k, gear = { hero: 'kai', wep: 'blades' };
   function keys() {
     acts.innerHTML = ['light', 'heavy', 'block', 'kick', 'dodge', 'skill', 'burst'].map(k => `<div class="a${/skill|burst/.test(k) ? ' xl' : ''}" id="a-${k}"><b class="kc">${keyShort(k)}</b><span>${ICON[k === 'skill' ? shot() : k === 'burst' ? gear.hero : k]}${k === 'skill' ? '<em></em>' : ''}</span>${NAMES[k]}</div>`).join(''); helpb.innerHTML = `<b class="kc">${keyWord('help')}</b>All controls`; $('tip').innerHTML = touch ? 'Ring the bell' : `<b class="kc">${keyWord('use')}</b> Ring the bell`;
-    if (touch) { const pad = $('tpad'); pad.querySelector('#t-skill') || (pad.innerHTML = ['light', 'heavy', 'block', 'kick', 'dodge', 'jump', 'skill', 'burst'].map(k => `<button data-a="${k}" id="t-${k}" aria-label="${NAMES[k] ?? 'Jump'}"></button>`).join('')); for (const b of pad.children) { const k = b.dataset.a; b.innerHTML = ICON[k === 'skill' ? shot() : k === 'burst' ? gear.hero : k]; } } last = '';
+    if (touch) { const pad = $('tpad'); pad.querySelector('#t-skill') || (pad.innerHTML = ['light', 'heavy', 'block', 'kick', 'dodge', 'jump', 'skill', 'burst', 'run'].map(k => `<button data-a="${k}" id="t-${k}" aria-label="${NAMES[k] ?? 'Jump'}"></button>`).join('')); for (const b of pad.children) { const k = b.dataset.a; b.innerHTML = ICON[k === 'skill' ? shot() : k === 'burst' ? gear.hero : k]; } } last = '';
   } keys(); onkeys(keys); helpb.onclick = () => onHelp();
   const row = r => { const p = el('p'), i = el('img'); i.src = `./hero-${r.hero}.webp`; i.alt = ''; if (r.me) p.className = 'me'; p.append(i, ...[r.name, r.k, r.d, r.dd ?? 0].map(c => el('span', c))); return p; };
   /** a table for each team; also used by the results page */
@@ -19,8 +19,9 @@ export function makeHud({ unlock }) {
     /** the player pressed a fighting key */ press(k) { const e = $('a-' + k); if (!e) return; e.classList.add('hit'); setTimeout(() => e.classList.remove('hit'), 130); },
     /** not possible yet */ no(k) { const e = $((touch ? 't-' : 'a-') + k); if (!e) return; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); },
     // ---- on foot
+    /** breath 0..100; the bar shows only when it is not full. water: losing health */ breath(v, tired, water) { const s = water ? 3 : tired ? 2 : v < 99 ? 1 : 0, k = s + ':' + Math.round(v); if (k === airNow) return; airNow = k; lungs.hidden = !s; lungs.className = s > 1 ? 'low' : ''; lungs.style.setProperty('--v', v + '%'); lungs.firstChild.textContent = ['', 'Breath', 'Out of breath', 'Drowning! Get out of the water'][s]; },
     enter(third) { body.add('walking'); hud.hidden = helpb.hidden = false; aim.hidden = third; },
-    leave() { body.remove('walking'); hud.hidden = helpb.hidden = aim.hidden = tip.hidden = $('look').hidden = true; unlock(); },
+    leave() { body.remove('walking'); lungs.hidden = true; airNow = ''; hud.hidden = helpb.hidden = aim.hidden = tip.hidden = $('look').hidden = true; unlock(); },
     aim(b) { aim.hidden = !b && !body.contains('fighting'); },
     /** every frame: speed m/s, height m, swim, bell: one is in reach */
     walk(dt, fighting, i) { if ((shown += dt) < .12) return; shown = 0; tip.hidden = i.swim || !i.bell(); $('look').hidden = touch || !!document.pointerLockElement || !!$('ui').querySelector('.page'); },

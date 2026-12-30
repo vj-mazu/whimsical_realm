@@ -1,5 +1,5 @@
 """Mixes the game sounds from CC0 recordings (OpenGameArt, see README) into public/sounds/*.ogg.
-python tools/sounds.py <folder with the unpacked packs>    needs numpy + ffmpeg
+python tools/sounds.py <folder with the unpacked packs>    needs numpy + ffmpeg; with the word breath instead of a folder only the breathing is made
 Every swing or hit has its loudest moment at a fixed time (AT) so the game can line it up with the animation."""
 import subprocess, sys, os, json, numpy as np
 from concurrent.futures import ThreadPoolExecutor
@@ -77,6 +77,11 @@ def blows():  # what a blow sounds like when it lands; the loudest moment always
     save('ko', mix(2.2, (thump(120, 34, .7, 1.), .01, 's'), (cut('sfx/slam_02.ogg', .6, .8, 40, 3500), .03), (cut('sfx/gong_02.ogg', .7, .5), .05)), .9, .02)
     save('gong', mix(4.2, (bell(118, 4.1, [(1, .8, 2.6), (1.48, .6, 2.2), (2.02, .5, 1.8), (2.74, .4, 1.4), (3.6, .3, 1.), (4.7, .22, .7), (6.1, .15, .4)], .8), .01, 's'), (cut('sfx/gong_02.ogg', .85, .8), .03)), .8, .03, q=4)
     save('win', mix(3.6, *[(bell(f, 2.6, [(1, .8, 1.4), (2, .5, .9), (3.01, .3, .6), (4.2, .15, .4)], .6), t, 's') for f, t in ((392, 0), (494, .18), (587, .36), (784, .56))], (cut('sfx/gong_02.ogg', 1.2, .25), .6)), .7)
+def breath():  # out of breath: a short pull of air in, a longer push out. Made only from noise, so it needs no recordings
+    def air(T, tones, peak):
+        n = int(T * R); t = np.arange(n) / R; src = rng.standard_normal(n); e = np.where(t < peak, np.maximum(0, np.sin(np.pi / 2 * t / peak)) ** 1.6, np.maximum(0, np.cos(np.pi / 2 * (t - peak) / (T - peak))) ** 1.4); return norm(sum(norm(band(src, f * .8, f * 1.25, 2), g) for f, g in tones) * e)
+    for i, k in enumerate((1, .93, 1.07)): save(f'breath_{i + 1}', mix(.95, (air(.34, ((1500 * k, .5), (2900 * k, .6), (5200, .2)), .2) * .5, .02, 's'), (air(.5, ((620 * k, 1.), (1250 * k, .7), (2500 * k, .3)), .11), .4, 's')), .5, fade=.01)
 os.makedirs(OUT, exist_ok=True)
-for f in (kai, agni, vajra, steps, water, draw, bells, loops, blows): f()
+if SRC == 'breath': breath(); sys.exit()
+for f in (breath, kai, agni, vajra, steps, water, draw, bells, loops, blows): f()
 json.dump(AT, open(os.path.join(OUT, 'at.json'), 'w')); print(len(os.listdir(OUT)), 'files', sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024, 'kB')

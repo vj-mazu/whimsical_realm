@@ -18,12 +18,14 @@ Write every module so it can be reused in an Android build. The route to Android
 6. Assets stay in open formats: `.glb`, `.webp`, `.ogg`, and plain binary for terrain.
 7. Weak graphics matter: keep the `lite` path (weak PCs) and the `tiny` path (phones, `?touch`; they must stay cool) working and use `src/lod.js` for heavy shapes. Anything first shown during a fight must exist (hidden) when the map loads, or the picture stops while its shader is made.
 
+8. Coins, prices and upgrade levels live in `src/core/upgrades.js`. A new way to do damage must go through `strike` in `src/core/match.js`, so that upgrades count. Breath and drowning live in `src/core/breath.js`; a knock-out of any kind goes through `down`.
+
 Run `node tools/portable-test.mjs` after every change (it checks rules 1, 2 and the layers) and `node tools/touch-test.mjs` after changing controls or the screen layout.
 
 ## Android, not done yet
 
 - No app has been built, and nothing has been tried on a real phone.
 - In an app the lobby shows a "Server address" box (`inApp` in `src/platform.js`; try it with `?app`).
-- An app page served over https cannot connect to a plain `ws://` address on the home network. Use an http page scheme with cleartext allowed, or a server with https.
+- An app page served over https cannot connect to a plain `ws://` address on the home network. Use an http page scheme with cleartext allowed, or a server with https. Gyro needs a secure page: `https`, or `http://localhost` inside the app; a plain `http://192...` page gets no sensor.
 
 How to plug in a weapon, map, character, control or screen: see `PORTABLE.md`. Keep it up to date when one of those interfaces changes.

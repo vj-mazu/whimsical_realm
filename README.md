@@ -1,6 +1,6 @@
 # Whimsical Realm
 
-A 3D melee fighting game in the browser, made with Three.js. Six fighters with their own powers, twelve weapons, three Indian maps, and team deathmatch with friends or against bots.
+A 3D melee fighting game in the browser, made with Three.js. Seven fighters with their own powers, thirteen weapons, three Indian maps, and team deathmatch with friends or against bots.
 
     start-map.bat            double-click: makes the game ready, starts the server and opens it on the fast graphics card
     play-over-internet.bat   optional: gives friends outside your home a web address (needs cloudflared)
@@ -33,7 +33,17 @@ Every key can be changed on the **Controls** page. `H` shows them during a fight
 | X | Dodge roll |
 | G, V, M, Tab, Esc | Ring a bell, change view, sound, score, menu |
 
-On a phone or tablet: left thumb moves (push to the edge to run), right side turns the view, buttons strike.
+On a phone or tablet: left thumb moves, right side turns the view, buttons strike. To sprint, push the stick to the edge or press the **Sprint** button on the left (press again to walk).
+
+**Gyro (turn the phone to look):** switch it on in Settings. **Gyro direction** has Normal and Reversed, and there is a speed. Browsers give the sensor only to https pages and apps, so it does not work when a phone opens the game by a plain `http://192...` address.
+
+## Breath
+
+A sprint lasts about 8 seconds. Near the end you get slower, then you are out of breath: no sprint, slow steps, heavy breathing. Standing still brings breath back fastest. Swimming uses breath too, about half a minute, less when racing. Without breath in deep water you sink and lose health until you get out or drown. Bots have the same lungs. Numbers: `src/core/breath.js`.
+
+## Upgrades
+
+Fights give coins: 10 for a knock-out, 1 for every 10 damage, and 100 for a win. Easy bots give less, hard bots more. On the **Upgrades** page coins buy up to five levels each for the weapon (+5 % damage a level), the armour (4 % less damage taken) and the special power (+8 % power, fills 6 % faster). Normal and hard bots grow with you. Coins and levels are saved in the browser or app where you play. The numbers are in `src/core/upgrades.js`.
 
 **Phones stay cool by themselves:** the game draws 30 pictures a second, uses small pictures and light shapes, and leaves out small things far away. Settings has **Graphics** (Cool or Sharper) and **Pictures a second** (30 cool, 60 warm). To see it on a computer add `?touch` or `?quality=phone`.
 
@@ -46,11 +56,12 @@ On a phone or tablet: left thumb moves (push to the edge to run), right side tur
 | Vajra, stone | Earthquake that throws everyone near down |
 | Meera, lotus | Arrow storm, seven arrows |
 | Rudra, storm | Thunder ring that stuns |
+| Pulakeshi, emperor of Badami | Boar charge: runs ahead and throws down whoever is in the way |
 | Simha, lion | Roar that pushes back and gives health |
 
 ## Weapons
 
-Every fighter can use every weapon: Wind Blades, Fire Katana, Hammer-Axe & Shield, Talwar, Gada, Trishul, Katar, Khanda, Parashu, Bhala, Dhanush (bow) and Chakram. Damage, reach, throws and block are plain numbers in `src/core/combat.js`. Brass pots on the maps give health back.
+Every fighter can use every weapon: Wind Blades, Fire Katana, Hammer-Axe & Shield, Talwar, Gada, Trishul, Katar, Khanda, Parashu, Bhala, Dhanush (bow), Fire Arrows (war bow with a quiver, shoots faster) and Chakram. Damage, reach, throws and block are plain numbers in `src/core/combat.js`. Brass pots on the maps give health back.
 
 ## Maps
 
@@ -66,6 +77,7 @@ Open one directly with `?map=himalaya`, `?map=badami` or `?map=hampi`. `?time=Ni
 |---|---|
 | `src/core/combat.js`, `src/core/heroes.js`, `src/core/match.js` | Rules: weapons, throws, fighters and powers, health, teams, score. Used by both the browser and the server |
 | `server/server.mjs`, `server/rooms.mjs` | Gives out `dist/`; runs the rooms. It decides every hit; players only say what they try |
+| `src/core/upgrades.js`, `src/core/breath.js`, `src/core/gyro.js` | Coins and upgrades; breath and drowning; turning the phone to look |
 | `src/core/net.js`, `src/fight.js` | Connection, other fighters, health bars, messages |
 | `src/core/bots.js`, `src/core/arenas.js` | Computer fighters, start places and their paths |
 | `src/core/maps/*.js` | Shape of each map: heights, water, ground types |
@@ -87,11 +99,11 @@ The code is in layers so that it can be reused, for example for Android: `src/co
 
 ## Tests
 
-`npm test` checks the layers, the rules and a real server. After `npm run build`, `node tools/touch-test.mjs` plays with imitated fingers on a phone-sized screen. With `npm run dev` running: `node tools/nav-test.mjs badami` (bot paths), `node tools/walk-test.mjs routes` (also `water`, `river1`, `river2`, `river3`) and `node tools/sound-test.mjs`. After `npm run build`: `node tools/online-test.mjs badami` lets two real browser pages fight in one room. Browser tests are heavy; run one or two at a time.
+`npm test` checks the layers, the rules and a real server. After `npm run build`, `node tools/touch-test.mjs` plays with imitated fingers on a phone-sized screen. With `npm run dev` running: `node tools/nav-test.mjs badami` (bot paths), `node tools/bot-test.mjs badami` (bots reach a player everywhere without turning round and round), `node tools/breath-test.mjs` (sprint, rest, drowning), `node tools/walk-test.mjs routes` (also `water`, `river1`, `river2`, `river3`) and `node tools/sound-test.mjs`. After `npm run build`: `node tools/online-test.mjs badami` lets two real browser pages fight in one room. Browser tests are heavy; run one or two at a time.
 
 ## Blender
 
-Characters, weapons, doors, bells and the Badami and Hampi carvings come from the scripts in `tools/blender/` (Blender 4.5); the finished scenes are in `blender/`. After baking a character run `node tools/lod.mjs`. `node tools/portraits.mjs` redraws the menu pictures.
+Characters, weapons, doors, bells and the Badami and Hampi carvings come from the scripts in `tools/blender/` (Blender 4.5); the finished scenes are in `blender/`. After baking a character run `node tools/human.mjs <name>` (gives the figure the size and proportions of a grown person; the baked file is kept in `blender/raw/`), then `node tools/lod.mjs`. `node tools/portraits.mjs` redraws the menu pictures.
 
 ## Credits (all CC0)
 

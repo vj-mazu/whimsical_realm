@@ -25,6 +25,13 @@ export const ARENAS = {
     e: 'a0-g1 g1-g2 g2-b1 b1-b2 b2-b3 b3-ln b3-ls ln-lne lne-w ls-lse lse-w w-v1 v1-vn v1-vs vn-hn vs-hs hn-h hs-h h-he hn-cn hs-cs he-cn he-cs cn-e0 cs-e0 hs-sg sg-cs sg-s1 s1-dn s1-r0 r0-c1 r0-ln2 r0-dn b2-c0 c0-c1 c1-tn c1-ln2 c1-te tn-tw tn-te te-ts ts-tw tn-t t-ts tw-t t-te te-lw lw-l l-le l-ln2 l-ls2 le-dw dw-d d-dn dw-ln2 ls2-f1 f0-f1 f1-f2 f2-dw ts-f0 te-ls2 te-f0 a0-ag ag-a1 a1-k k-ke ke-tw a1-tn ke-na na-ts tw-na a0-rm rm-rn',
   },
 };
+/** the path [a, b] that somebody at (x, y, z) stands on, or the nearest one */
+export function pathAt(ar, x, y, z) { ar.E ??= ar.e.split(' ').map(q => q.split('-')); let b = null, d = 1e9; for (const e of ar.E) { const p = ar.n[e[0]], q = ar.n[e[1]], u = q[0] - p[0], w = q[2] - p[2], t = Math.min(1, Math.max(0, ((x - p[0]) * u + (z - p[2]) * w) / (u * u + w * w))), k = Math.hypot(p[0] + u * t - x, p[2] + w * t - z) + Math.max(0, Math.abs(p[1] + (q[1] - p[1]) * t - y) - 1) * 2; if (k < d) { d = k; b = e; } } return b; }
+/** the places to pass on the way from p to t ({ x, y, z }). Empty: both are on the same path, go straight */
+export function way(ar, p, t) {
+  const A = pathAt(ar, p.x, p.y, p.z), Z = pathAt(ar, t.x, t.y, t.z); if (A === Z) return []; const far = (k, q) => Math.hypot(ar.n[k][0] - q.x, ar.n[k][1] - q.y, ar.n[k][2] - q.z); let best = [], c = 1e9;
+  for (const a of A) for (const z of Z) { const L = route(ar, a, z); let d = far(a, p) + far(z, t); for (let i = 1; i < L.length; i++) d += Math.hypot(...[0, 1, 2].map(j => ar.n[L[i]][j] - ar.n[L[i - 1]][j])); if (d < c) { c = d; best = L; } } return best;
+}
 /** shortest way between two places */
 export function route(ar, from, to) {
   ar.g ??= (() => { const g = {}; for (const k in ar.n) g[k] = []; for (const q of ar.e.split(' ')) { const [a, b] = q.split('-'), d = Math.hypot(...[0, 1, 2].map(i => ar.n[a][i] - ar.n[b][i])); g[a].push([b, d]); g[b].push([a, d]); } return g; })();
