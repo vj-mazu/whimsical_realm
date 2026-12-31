@@ -39,7 +39,7 @@ On a phone or tablet: left thumb moves, right side turns the view, buttons strik
 
 ## Breath
 
-A sprint lasts about 8 seconds. Near the end you get slower, then you are out of breath: no sprint, slow steps, heavy breathing. Standing still brings breath back fastest. Swimming uses breath too, about half a minute, less when racing. Without breath in deep water you sink and lose health until you get out or drown. Bots have the same lungs. Numbers: `src/core/breath.js`.
+A sprint lasts about 17 seconds. Near the end you get slower, then you are out of breath: no sprint, slow steps, heavy breathing. Standing still brings breath back fastest. Swimming uses breath too, about half a minute, less when racing. Without breath in deep water you sink and lose health until you get out or drown. Bots have the same lungs. Numbers: `src/core/breath.js`.
 
 ## Upgrades
 
@@ -103,7 +103,7 @@ The code is in layers so that it can be reused, for example for Android: `src/co
 
 ## Blender
 
-Characters, weapons, doors, bells and the Badami and Hampi carvings come from the scripts in `tools/blender/` (Blender 4.5); the finished scenes are in `blender/`. After baking a character run `node tools/human.mjs <name>` (gives the figure the size and proportions of a grown person; the baked file is kept in `blender/raw/`), then `node tools/lod.mjs`. `node tools/portraits.mjs` redraws the menu pictures.
+Characters, weapons, doors, bells and the Badami and Hampi carvings come from the scripts in `tools/blender/` (Blender 4.5); the finished scenes are in `blender/`. After baking a character run `node tools/lod.mjs`. `node tools/portraits.mjs` redraws the menu pictures.
 
 ## Credits (all CC0)
 

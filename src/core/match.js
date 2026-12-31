@@ -38,7 +38,7 @@ export class Match {
   fly(dt) {
     for (const [id, s] of this.shots) {
       const t0 = s.t, t1 = Math.min(s.life, t0 + dt), lag = this.trust ? 0 : 110; s.t += dt; if (s.fly.back && t0 < s.home && t1 >= s.home) s.hit.clear(); let done = false;
-      for (let i = 1; i <= 5 && !done; i++) { const [x, y, z] = flight(s.fly, t0 + (t1 - t0) * i / 5); for (const q of this.P.values()) { if (q.team === s.p.team || q.dead || s.hit.has(q.id) || this.now < q.safeT || this.now < q.downT) continue; const w = q.act?.v.safe; if (w && this.now > q.act.t + w[0] * 1000 && this.now < q.act.t + w[1] * 1000) continue; const b = this.back(q, this.now - lag); if (Math.hypot(b.x - x, b.z - z) > .42 + s.r || y < b.y - .15 || y > b.y + (q.crouch ? 1.3 : 1.95)) continue; s.hit.add(q.id); this.strike(s.p, q, { v: { dmg: 0, stun: .3, kb: 0, ...s.m }, k: s.key }, { id, x: x - s.v[0] * .08, y: b.y, z: z - s.v[2] * .08 }); if (this.over) return; if (!s.fly.back) { done = true; break; } } }
+      for (let i = 1; i <= 5 && !done; i++) { const [x, y, z] = flight(s.fly, t0 + (t1 - t0) * i / 5); for (const q of this.P.values()) { if (q.team === s.p.team || q.dead || s.hit.has(q.id) || this.now < q.safeT || this.now < q.downT) continue; const w = q.act?.v.safe; if (w && this.now > q.act.t + w[0] * 1000 && this.now < q.act.t + w[1] * 1000) continue; const b = this.back(q, this.now - lag); if (Math.hypot(b.x - x, b.z - z) > .42 + s.r || y < b.y - .15 || y > b.y + (q.crouch ? 1.25 : 1.7)) continue; s.hit.add(q.id); this.strike(s.p, q, { v: { dmg: 0, stun: .3, kb: 0, ...s.m }, k: s.key }, { id, x: x - s.v[0] * .08, y: b.y, z: z - s.v[2] * .08 }); if (this.over) return; if (!s.fly.back) { done = true; break; } } }
       if (done || s.t >= s.life) this.shots.delete(id);
     }
   }

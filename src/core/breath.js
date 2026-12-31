@@ -1,5 +1,5 @@
 // Breath: sprinting and swimming use it up, walking and resting bring it back. Without breath nobody can sprint, everybody is slower, and in deep water health goes down. The same numbers run in the match and on the player's screen.
-export const BREATH = { sprint: 12, swim: 3, race: 8, float: 1.5, rest: 17, walk: 9, wait: .7, again: 35, drown: 5 };
+export const BREATH = { sprint: 6, swim: 3, race: 8, float: 1.5, rest: 25, walk: 14, wait: .5, again: 20, drown: 5 };
 export const newBreath = () => ({ v: 100, tired: false, wait: 0 });
 /** one step. mode: ground | air | swim | climb, speed in metres a second. true: breath is gone and he is in the water */
 export function breathe(b, mode, speed, dt) {

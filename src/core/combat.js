@@ -8,7 +8,7 @@ export const SHOTS = {
   arrow: { v: 38, g: 5, r: .16, life: 1.7 }, spear: { v: 26, g: 7, r: .2, life: 1.8 }, disc: { v: 23, g: 0, r: .34, life: 1.3, spin: 'flat', back: true }, axe: { v: 21, g: 7, r: .32, life: 1.5, spin: 'over' }, knife: { v: 30, g: 6, r: .16, life: 1.2, spin: 'over' }, stone: { v: 19, g: 11, r: .4, life: 1.8, spin: 'over' },
 };
 /** height of the hand that shoots or throws, above the feet */
-export const HAND = 1.45;
+export const HAND = 1.1;
 /** place of a flying weapon t seconds after it left the hand. o: { p, v, g, back, life } */
 export function flight(o, t) { if (o.back) { const h = o.life / 2, u = t < h ? t : Math.max(0, o.life - t), k = u * (1 - u / o.life * .5) ; return [o.p[0] + o.v[0] * k, o.p[1] + o.v[1] * k, o.p[2] + o.v[2] * k]; } return [o.p[0] + o.v[0] * t, o.p[1] + o.v[1] * t - o.g * t * t / 2, o.p[2] + o.v[2] * t]; }
 /** how steeply to throw so that it arrives d metres away and h metres higher */

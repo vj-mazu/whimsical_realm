@@ -116,7 +116,7 @@ The server does not run bots. The player who added a bot moves it and sends `st`
 2. **Model:** the tip points to `+y`, the blade is wide along `x`, and the zero point is in the middle of the grip. Each part hangs on a bone with its own name. `tools/blender/weapons.py` shows how, and exports in the right form.
 3. **Files:** `public/models/<file>.glb` with `<file>_c.webp`, `_n.webp` and `_m.webp`. One file can hold many weapons.
 4. **Connect:** add the file and its part names to `FILES` in `src/weapons.js`.
-5. **Picture:** with the dev server running, `node tools/portraits.mjs weapons` makes `wep-<key>.webp`.
+5. **Picture:** with the dev server running, `node tools/portraits.mjs weapons` makes `wep-<key>.webp`. For the attack button, name an icon in `STRIKE` in `src/web/icons.js`; without that it shows a sword.
 6. **Test:** `npm test` plays every blow of every weapon, including the new one.
 
 The server uses the same file, so restart it after this. The new weapon appears by itself on the Fighters page.
@@ -148,7 +148,6 @@ The home page reads the name, the Kannada name and the short line from `ARENAS`.
 This is the hardest part to add.
 
 - **Files:** `hero_<key>.glb`, `hero_<key>_c/_n/_m.webp`, `face_<key>.webp`, and `hero_<key>_lod.bin` from `tools/lod.mjs`. Start from a character in `tools/blender/heroes.py`.
-- **Size:** the figures are drawn with short bodies. `node tools/human.mjs <key>` gives them the height and proportions of a grown person; add a line to `BODY` there. Run it before `tools/lod.mjs`.
 - **Meshes:** one body and one face (with `Face` in its name) on the same skeleton.
 - **Bones:** `root hips spine chest neck head`, and `arm fore hand wep thigh shin foot`, each with `L` and `R` at the end. Loose cloth and hair bones are extra.
 - **Rules:** one entry in `HERO` in `src/core/heroes.js`: name, health, speed, own weapon and the special power (`burst`).
@@ -183,7 +182,7 @@ These are plugs. Write a file with the same functions and change one import in `
 | Plug | Today | A replacement must |
 |---|---|---|
 | Controls | `src/web/input.js` | Set `walk.ctl`: `f` and `s` from -1 to 1 (forward, right), and `run low block board` as true or false. Call `walk.look(dx, dy)`, `walk.jump()`, `walk.act('light')` (or `heavy`, `kick`, `dodge`, `skill`, `burst`), `walk.ring()`. Return `lock`, `clear`, `sens`, `paused` and `onfree` as `input.js` does |
-| Screen text | `src/web/hud.js` | Return the same functions as `makeHud`: `gear press no enter leave aim help walk fight powers tag pop note kill say hush combo hurt score bar table tables board` |
+| Screen text | `src/web/hud.js` | Return the same functions as `makeHud`: `gear press no enter leave aim help walk fight powers tag spread pop note kill say hush combo hurt score bar table tables board` |
 | Pages: home, room, pause, results | `src/web/ui.js` | Call `fight.begin()`, `fight.ready()`, `fight.quit()`, `heroes.pick()` and `heroes.arm()`, and listen with `fight.events` and `fight.ended` |
 | Which key does what | `src/web/keys.js` | One line for each action |
 | Settings and address | `src/platform.js` | Export the same names: `option has store serverUrl joinLink openMap remember copyText idle newAudio gpuName weakGpu touch phone ios inApp onServerPc cleanServer` |
